@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { truncateList, torontoDateString, errorResult } from '@/tools/helpers.js';
-import { NorthScoreApiClientError } from '@/services/index.js';
+import { NorthscoreApiClientError } from '@/services/index.js';
 
 describe('truncateList', () => {
   it('returns small lists untouched', () => {
@@ -46,7 +46,7 @@ describe('errorResult', () => {
   });
 
   it('adds team-name guidance on 404s', () => {
-    const error = new NorthScoreApiClientError('Not found', 404, 'NOT_FOUND', {});
+    const error = new NorthscoreApiClientError('Not found', 404, 'NOT_FOUND', {});
     const result = errorResult(error);
     expect((result.structuredContent as { error: string }).error).toContain('team name');
     expect((result.structuredContent as { status_code: number }).status_code).toBe(404);

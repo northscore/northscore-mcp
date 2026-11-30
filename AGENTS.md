@@ -4,7 +4,7 @@
 
 ## Project Overview
 
-**What this is**: A publicly-hosted **MCP App** for Canadian sports statistics, deployed on Railway next to the NorthScore API. One server, two faces:
+**What this is**: A publicly-hosted **MCP App** for Canadian sports statistics, deployed on Railway next to the Northscore API. One server, two faces:
 
 - **MCP server** (tools) → works in Claude Desktop and any MCP client (stdio or HTTP).
 - **MCP App** (tools + UI) → renders interactive cards in ChatGPT, Claude web, and other MCP-Apps hosts (UI is progressive enhancement; tools always work even where UI is not supported).
@@ -26,7 +26,7 @@
 
 ## Local Development
 
-The NorthScore API runs locally for debugging.
+The Northscore API runs locally for debugging.
 
 ```
 Base URL:  http://localhost:8080/api/v1
@@ -55,7 +55,7 @@ LOG_LEVEL=info          # debug | info | warn | error
 SUPABASE_JWT_SECRET=your_jwt_secret    # Required for HTTP transport only (stdio doesn't need it). Get from Supabase: Settings → API → JWT Secret
 ```
 
-**Security**: the API key is server-side only. It must never appear in the public UI bundle. The browser UI calls our MCP server; our server calls the NorthScore API.
+**Security**: the API key is server-side only. It must never appear in the public UI bundle. The browser UI calls our MCP server; our server calls the Northscore API.
 
 ### Debugging with MCP Inspector
 
@@ -71,7 +71,7 @@ Docs: [Inspector](https://modelcontextprotocol.io/docs/tools/inspector) · [Debu
 
 ### Auth (production, before public submission)
 
-End users will sign into NorthScore to access the MCP server, like other MCP apps. Follow the MCP authorization spec (OAuth 2.1: 401 + `WWW-Authenticate` → Protected Resource Metadata → token with audience validation). Key rules: never accept tokens not issued for this server (no token passthrough), validate audience/scopes on every call, short-lived tokens, never log credentials. Context:
+End users will sign into Northscore to access the MCP server, like other MCP apps. Follow the MCP authorization spec (OAuth 2.1: 401 + `WWW-Authenticate` → Protected Resource Metadata → token with audience validation). Key rules: never accept tokens not issued for this server (no token passthrough), validate audience/scopes on every call, short-lived tokens, never log credentials. Context:
 
 - https://modelcontextprotocol.io/docs/tutorials/security/authorization
 - https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices
@@ -80,21 +80,21 @@ End users will sign into NorthScore to access the MCP server, like other MCP app
 
 ### UI design + ChatGPT submission (later phases)
 
-- UI design: use the NorthScore branding design file (internal link — ask the team).
+- UI design: use the Northscore branding design file (internal link — ask the team).
 - Submission: https://developers.openai.com/apps-sdk/app-submission-guidelines (requires demo account credentials, privacy policy, verb-based tool names, accurate metadata)
 
 ---
 
 ## Reference Docs
 
-- **NorthScore OpenAPI**: `http://localhost:8080/api/v1/openapi.json` — source of truth for routes, params, and response schemas. Filter with `jq` (it is large, ~255KB / 147 paths).
+- **Northscore OpenAPI**: `http://localhost:8080/api/v1/openapi.json` — source of truth for routes, params, and response schemas. Filter with `jq` (it is large, ~255KB / 147 paths).
 - **OpenAI Apps SDK**: https://developers.openai.com/apps-sdk/mcp-apps-in-chatgpt
 - **MCP Apps overview**: https://modelcontextprotocol.io/extensions/apps/overview — fetch subpages as needed for the UI bridge (`ui/*` JSON-RPC over `postMessage`), resource registration, and `_meta.ui.resourceUri` linking.
 - **Local skills**: `create-mcp-app`, `add-app-to-server` (in `.agents/skills/`), `mcp-builder` (in `.claude/skills/`).
 
 ---
 
-## NorthScore API
+## Northscore API
 
 `StandardResponse<T>` wrapper on every endpoint: `{ success, data, error_message, message, request_id, timestamp }`. Unwrap `data`; throw on `!success`.
 
@@ -185,7 +185,7 @@ Built with the `create-mcp-app` skill on the **open MCP Apps standard**: `ui://`
 2. **Standings table** — inline scrollable table (Team | W | L, optional conference/division). Single-team query renders just that team's row.
 3. **Leaderboard** — inline top-5 list (Rank | Player | Team | StatValue), no expansion. Normalize stat keys by sport (basketball: points/rebounds…, soccer: goals/assists…).
 
-Possible 4th: **team card** from `get_team_stats` — logo, colours, record, recent form (W-L-W), link to team page on NorthScore.
+Possible 4th: **team card** from `get_team_stats` — logo, colours, record, recent form (W-L-W), link to team page on Northscore.
 
 ---
 
@@ -212,7 +212,7 @@ CI: `.github/workflows/api-types-drift.yml` regenerates types from production we
 
 ## Deployment
 
-- **Railway**, same project as the NorthScore API. Calls the API over its **public URL** `https://api.northscore.ca/api/v1`.
+- **Railway**, same project as the Northscore API. Calls the API over its **public URL** `https://api.northscore.ca/api/v1`.
 - Built from the root `Dockerfile` (Railway auto-detects it). Service settings: `PORT=8080` (domain target port), healthcheck path `/health`, `MCP_ALLOWED_HOSTS=mcp.northscore.ca,healthcheck.railway.app`, region us-east4 (same as the API).
 - Secrets (`NORTHSCORE_STATS_API_KEY`, `SUPABASE_JWT_SECRET`) live only in Railway as sealed variables — never in the repo. `NORTHSCORE_API_BASE_URL` can be omitted (defaults to prod).
 - Serve over **Streamable HTTP** for remote hosts (ChatGPT/Claude web); keep **stdio** for local clients.

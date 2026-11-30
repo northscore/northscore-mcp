@@ -2,7 +2,7 @@
  * Northscore API services — centralized exports.
  */
 
-export { NorthScoreApiClientError } from './api/client.js';
+export { NorthscoreApiClientError } from './api/client.js';
 
 export { default as fetchGames } from './games.js';
 export { default as fetchStandings } from './standings.js';

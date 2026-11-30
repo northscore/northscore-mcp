@@ -9,7 +9,7 @@ const BASE_URL = config.apiBaseUrl;
 /**
  * Custom error class for Northscore API errors with improved error details
  */
-export class NorthScoreApiClientError extends Error {
+export class NorthscoreApiClientError extends Error {
   constructor(
     message: string,
     public statusCode: number,
@@ -17,7 +17,7 @@ export class NorthScoreApiClientError extends Error {
     public details: Record<string, unknown>,
   ) {
     super(message);
-    this.name = 'NorthScoreApiClientError';
+    this.name = 'NorthscoreApiClientError';
   }
 }
 
@@ -26,8 +26,8 @@ function createApiError(
   message: string,
   details: Record<string, unknown>,
   errorType: string,
-): NorthScoreApiClientError {
-  return new NorthScoreApiClientError(message, statusCode, errorType, details);
+): NorthscoreApiClientError {
+  return new NorthscoreApiClientError(message, statusCode, errorType, details);
 }
 
 /**
@@ -74,7 +74,7 @@ async function apiClient<T>(url: string, options?: RequestInit): Promise<T> {
         );
       } catch (parseError) {
         // If it's already our error, rethrow
-        if (parseError instanceof NorthScoreApiClientError) {
+        if (parseError instanceof NorthscoreApiClientError) {
           throw parseError;
         }
 
@@ -104,7 +104,7 @@ async function apiClient<T>(url: string, options?: RequestInit): Promise<T> {
     clearTimeout(timeoutId);
 
     // Rethrow if already our custom error
-    if (error instanceof NorthScoreApiClientError) {
+    if (error instanceof NorthscoreApiClientError) {
       throw error;
     }
 
@@ -151,7 +151,7 @@ export async function fetchData<T>(
       endpoint: `${endpoint}${qs}`,
       ms: Date.now() - startedAt,
       error: error instanceof Error ? error.message : String(error),
-      ...(error instanceof NorthScoreApiClientError && { status: error.statusCode }),
+      ...(error instanceof NorthscoreApiClientError && { status: error.statusCode }),
     });
     throw error;
   }

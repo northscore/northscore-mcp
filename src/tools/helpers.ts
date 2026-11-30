@@ -5,7 +5,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { CHARACTER_LIMIT } from '../constants/index.js';
 import { logger } from '../logger.js';
-import { NorthScoreApiClientError } from '../services/index.js';
+import { NorthscoreApiClientError } from '../services/index.js';
 
 /**
  * Build a successful tool result: compact JSON text fallback + structured content.
@@ -23,7 +23,7 @@ export function successResult(output: Record<string, unknown>): CallToolResult {
 export function errorResult(error: unknown): CallToolResult {
   let message = error instanceof Error ? error.message : 'Unknown error';
 
-  if (error instanceof NorthScoreApiClientError) {
+  if (error instanceof NorthscoreApiClientError) {
     if (error.statusCode === 404) {
       message = `${message}. The team or resource was not found — check the team name spelling for this league (slug-based leagues like CHL/NSL/MWBA/PSL use kebab-case, e.g. "london-knights").`;
     } else if (error.statusCode === 422) {
@@ -38,7 +38,7 @@ export function errorResult(error: unknown): CallToolResult {
   const output = {
     success: false,
     error: message,
-    ...(error instanceof NorthScoreApiClientError && { status_code: error.statusCode }),
+    ...(error instanceof NorthscoreApiClientError && { status_code: error.statusCode }),
   };
 
   logger.warn('Tool returned error', { error: message });
