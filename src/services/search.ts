@@ -7,7 +7,7 @@ import type { SearchLeaguesInput, SearchLeaguesOutput, SearchResult } from '../c
 import { ToolError, errorMessage } from '../errors.js';
 import { logger } from '../logger.js';
 import { isDirectoryConfigured, lookupEntities, searchEntities } from './entities.js';
-import type { EntityInfo, SearchHit } from './entities.js';
+import type { EntityInfo } from './entities.js';
 
 /** What the API can do with an entity id (the directory knows nothing of this). */
 export function capabilitiesOf(
@@ -27,7 +27,7 @@ export function capabilitiesOf(
   }
 }
 
-function toSearchResult(hit: SearchHit, leagueId: string | null): SearchResult {
+function toSearchResult(hit: EntityInfo, leagueId: string | null): SearchResult {
   return {
     entity_id: hit.id,
     name: hit.name,

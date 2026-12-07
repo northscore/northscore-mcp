@@ -2,19 +2,19 @@ import { z } from 'zod';
 import { DEFAULT_TIMEZONE, MAX_RANGE_DAYS } from './dates.js';
 import { ENTITY_KINDS, dateSchema, entityIdSchema, sportSchema, timezoneSchema } from './ids.js';
 
-export const searchLeaguesInput = z.object({
+export const searchLeaguesInput = z.strictObject({
   query: z
     .string()
     .trim()
     .min(2)
     .max(100)
-    .describe('Name or part of a name, e.g. "carleton", "calgary surge", "OUA", "whl"'),
+    .describe('Name or part of a name, e.g. "carleton", "calgary surge", "whl"'),
   kind: z.enum(ENTITY_KINDS).optional().describe('Only this kind of result'),
   sport: sportSchema.optional().describe('Only this sport'),
   limit: z.number().int().min(1).max(25).default(10).describe('Most results to return'),
 });
 
-export const getGamesInput = z.object({
+export const getGamesInput = z.strictObject({
   sport: sportSchema.optional().describe('Only games of this sport'),
   league_ids: z
     .array(entityIdSchema)
@@ -53,7 +53,7 @@ export const getGamesInput = z.object({
     .describe('By start time: "asc" soonest first, "desc" latest first (use for recent results)'),
 });
 
-export const getStandingsInput = z.object({
+export const getStandingsInput = z.strictObject({
   league_id: entityIdSchema.describe('League id, e.g. "chl_ohl", "usports_wbb", "cpl"'),
   group: z
     .string()
@@ -64,7 +64,7 @@ export const getStandingsInput = z.object({
     .describe('Only this conference or division, e.g. "OUA", "East". Case-insensitive'),
 });
 
-export const findNextGameInput = z.object({
+export const findNextGameInput = z.strictObject({
   team_id: entityIdSchema.describe('Team id, e.g. "cebl_calgary"'),
   from_date: dateSchema
     .optional()

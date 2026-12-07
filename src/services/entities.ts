@@ -25,10 +25,6 @@ export interface EntityInfo {
   logoUrl: string | null;
 }
 
-export interface SearchHit extends EntityInfo {
-  rank: number;
-}
-
 const rowFields = {
   id: z.string(),
   name: z.string(),
@@ -60,8 +56,11 @@ export function isDirectoryConfigured(): boolean {
   return Boolean(config.supabaseUrl && config.supabasePublishableKey);
 }
 
+/** A northscore.ca URL, or null: the directory holds site paths, and nothing else may reach a client. */
 export function absoluteUrl(path: string | null): string | null {
-  return path ? new URL(path, SITE_URL).href : null;
+  if (!path || !URL.canParse(path, SITE_URL)) return null;
+  const url = new URL(path, SITE_URL);
+  return url.origin === SITE_URL ? url.href : null;
 }
 
 /** Directory sport -> API sport, where they differ (CHL and CJHL rows say `hockey`). */
@@ -181,7 +180,7 @@ export async function searchEntities({
   kind,
   sport,
   limit,
-}: SearchQuery): Promise<SearchHit[]> {
+}: SearchQuery): Promise<EntityInfo[]> {
   const sports = sport ? directorySports(sport) : [null];
   const batches = await Promise.all(
     sports.map((filterSport) =>
@@ -197,10 +196,10 @@ export async function searchEntities({
     ),
   );
 
-  const hits = new Map<string, SearchHit>();
-  for (const row of batches.flat()) {
-    const info = toInfo(row, row.kind, null);
-    if (info) hits.set(row.id, { ...info, rank: row.rank });
-  }
-  return [...hits.values()].sort((a, b) => b.rank - a.rank).slice(0, limit);
+  // One row per id (a sport and its alias can both match), best rank first
+  const rows = new Map(batches.flat().map((row) => [row.id, row]));
+  return [...rows.values()]
+    .sort((a, b) => b.rank - a.rank)
+    .flatMap((row) => toInfo(row, row.kind, null) ?? [])
+    .slice(0, limit);
 }

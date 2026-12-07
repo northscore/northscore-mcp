@@ -86,6 +86,20 @@ describe('get_games input', () => {
     expect(getGamesInput.safeParse({ timezone: 'Mars/Base' }).success).toBe(false);
     expect(getGamesInput.safeParse({ sport: 'cricket' }).success).toBe(false);
   });
+
+  it('rejects dates the API cannot do arithmetic on', () => {
+    expect(getGamesInput.safeParse({ start_date: '9999-12-31' }).success).toBe(false);
+    expect(getGamesInput.safeParse({ end_date: '1999-12-31' }).success).toBe(false);
+    expect(findNextGameInput.safeParse({ team_id: 'cebl', from_date: '2101-01-01' }).success).toBe(
+      false,
+    );
+    expect(getGamesInput.safeParse({ start_date: '2100-12-31' }).success).toBe(true);
+  });
+
+  it('rejects arguments that do not exist, such as the removed season', () => {
+    expect(getGamesInput.safeParse({ season: '2025' }).success).toBe(false);
+    expect(getStandingsInput.safeParse({ league_id: 'cebl', season: '2025' }).success).toBe(false);
+  });
 });
 
 describe('get_standings and find_next_game input', () => {

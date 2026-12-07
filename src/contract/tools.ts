@@ -28,7 +28,9 @@ export const searchLeaguesTool = {
     'Find Canadian leagues, organizations and teams by name and get their canonical entity ids ' +
     '(e.g. "usports_wbb_carleton"), sport, northscore.ca page link and what each supports. ' +
     'The ids are what get_games, get_standings and find_next_game accept. ' +
-    'Covers CEBL, CFL, CPL, HoopQueens, NSL, MWBA, NPL, CHL, CJHL, PSL, U SPORTS and CCAA colleges.',
+    'Covers CEBL, CFL, CPL, HoopQueens, NSL, MWBA, CHL, CJHL, PSL, U SPORTS and the college ' +
+    'conferences OCAA, ACAC, PACWEST, ACAA and MCAC. A conference inside a league (e.g. OUA) is ' +
+    'not a result: pass it as the get_standings group.',
   annotations: annotations('Search Leagues and Teams'),
   inputSchema: searchLeaguesInput,
   outputSchema: searchLeaguesOutput,

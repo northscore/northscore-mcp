@@ -8,6 +8,10 @@ export const DEFAULT_TIMEZONE = 'America/Toronto';
 /** The API allows a window of fewer than 366 days; `end - start <= 365`. */
 export const MAX_RANGE_DAYS = 365;
 
+/** Dates outside this span are rejected, as in the API. */
+export const MIN_DATE = '2000-01-01';
+export const MAX_DATE = '2100-12-31';
+
 const MS_PER_DAY = 86_400_000;
 
 export function isTimezone(value: string): boolean {

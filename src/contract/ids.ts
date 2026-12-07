@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isTimezone } from './dates.js';
+import { MAX_DATE, MIN_DATE, isTimezone } from './dates.js';
 
 export const SPORTS = [
   'basketball',
@@ -34,7 +34,13 @@ export const entityIdSchema = z
   .regex(ENTITY_ID_PATTERN, 'Use a canonical entity id from search_leagues')
   .max(80);
 
-export const dateSchema = z.iso.date();
+/** A calendar day the API can do arithmetic on; it fails on years near 9999. */
+export const dateSchema = z.iso
+  .date()
+  .refine(
+    (date) => date >= MIN_DATE && date <= MAX_DATE,
+    `Use a date from ${MIN_DATE} to ${MAX_DATE}`,
+  );
 
 export const timezoneSchema = z
   .string()

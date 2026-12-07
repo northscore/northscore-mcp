@@ -20,6 +20,19 @@ describe('url helpers', () => {
     expect(absoluteUrl(null)).toBeNull();
   });
 
+  it('drops anything that is not a northscore.ca https link', () => {
+    for (const value of [
+      'https://evil.example/cebl',
+      '//evil.example/cebl',
+      'javascript:alert(1)',
+      'http://northscore.ca/cebl',
+      'https://northscore.ca.evil.example/',
+    ]) {
+      expect(absoluteUrl(value)).toBeNull();
+    }
+    expect(absoluteUrl('https://northscore.ca/cebl')).toBe('https://northscore.ca/cebl');
+  });
+
   it('maps the directory sport "hockey" to ice_hockey', () => {
     expect(normalizeSport('hockey')).toBe('ice_hockey');
     expect(normalizeSport('soccer')).toBe('soccer');
@@ -114,7 +127,7 @@ describe('searchEntities', () => {
       filter_sport: null,
       limit_count: 5,
     });
-    expect(hits[0]).toMatchObject({ id: 'cebl_calgary', rank: 2.5 });
+    expect(hits[0]).toMatchObject({ id: 'cebl_calgary' });
   });
 
   it('merges hockey and ice_hockey for an ice_hockey filter, best rank first', async () => {
