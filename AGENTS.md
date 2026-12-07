@@ -53,11 +53,9 @@ PRD: `northscore/northscore-web` → `docs/prd/NORTHSCORE_MCP.md`. One sports-da
 | Tool | Purpose |
 |---|---|
 | `search_leagues` | Find leagues and teams by name; returns canonical entity IDs, capabilities and the northscore.ca page link. This is how a model gets `team_ids`. |
-| `get_games` | Schedules, live scores and results with filters (sport, leagues, organizations, teams, date range, status, limit). Replaces `get_games_by_date`. No cursor in v1. |
+| `get_games` | Schedules, live scores and results with filters (sport, leagues, organizations, teams, date range, status, limit). No cursor in v1. |
 | `get_standings` | Standings for one league. |
 | `find_next_game` | Next scheduled game for a team. Reuses the `get_games` service. |
-
-Retired: `get_leaderboard`, `get_team_info`, `get_team_stats`, `get_team_roster`, `get_games_by_date`.
 
 **Entity IDs and links**: every organization, league and team has one canonical entity ID (for example `usports`, `usports_wbb`, `cebl_calgary`), shared by the API (`team_entity_id`, `league_entity_id` on games and standings) and the Supabase `entities` table (name, aliases, logo, `href` page link). The organization is the ID prefix. Tools take and return these IDs, never free-text names.
 
@@ -103,7 +101,6 @@ MCP_ALLOWED_HOSTS=localhost,127.0.0.1   # HTTP only; prod: mcp.northscore.ca,hea
 MCP_TRANSPORT=stdio       # stdio | http (Streamable HTTP)
 HOST=127.0.0.1            # 0.0.0.0 when hosted
 PORT=3002
-NODE_ENV=development
 LOG_LEVEL=info          # debug | info | warn | error
 SUPABASE_JWT_SECRET=your_jwt_secret    # Required for HTTP transport only (stdio doesn't need it). Get from Supabase: Settings → API → JWT Secret
 SUPABASE_URL=https://your-project.supabase.co   # public entity directory (search + page links); set both or neither
@@ -186,7 +183,7 @@ Definitions (name, title, description, annotations, Zod input and output schemas
 
 Scope: current information (this season's schedules, live scores, results and standings), not a historical archive.
 
-Rules: all tools are read-only (`readOnlyHint`, `destructiveHint: false`, `idempotentHint`; `openWorldHint: false`: one fixed dataset), return `structuredContent` validated against the `outputSchema` plus the same JSON, minified, as the text block, and take canonical ids only. Failures come back as `isError` results with a message that says how to fix the call (422 lists the bad parameters, 429/503 say when to retry). Results above `CHARACTER_LIMIT` (500,000 characters) are refused, never cut.
+Rules: all tools are read-only (`readOnlyHint`, `destructiveHint: false`, `idempotentHint`; `openWorldHint: false`: one fixed dataset), return `structuredContent` validated against the `outputSchema` plus the same JSON, minified, as the text block, and take canonical ids only. Inputs are strict: an argument that does not exist (for example `season`) is rejected, and dates must be from 2000 to 2100. `href` and `logo_url` are always `https://northscore.ca` URLs or null. Failures come back as `isError` results with a message that says how to fix the call (422 lists the bad parameters, 429/503 say when to retry). Results above `CHARACTER_LIMIT` (500,000 characters) are refused, never cut.
 
 Standings: `src/constants/leagues.ts` holds every league id (80), its sport and standings route. CPL `HOME`/`AWAY` splits are dropped, keyed groups (`OUA`, `EAST`) become titled tables, flat lists split by `division`. The requested league id is stamped on the output, because the API's own id on standings rows is not canonical for CHL, CJHL and PSL. No standings exist for `usports_wrug`, `usports_wfh` and the `ccaa_*` nationals.
 
@@ -219,8 +216,6 @@ Not built yet. Built on the **open MCP Apps standard** (`@modelcontextprotocol/e
 1. **Scoreboard** — games from `get_games`. Highest impact. Compact inline cards (league, teams, score/status, date and time, venue, broadcast); "Show more" expands to fullscreen.
 2. **Standings table** — from `get_standings`. Inline scrollable table (Team | W | L | Pts, optional conference/division).
 3. **Schedule** — upcoming games from `get_games`, with date, league and team filters.
-
-The Leaderboard card is retired with its tool.
 
 ---
 

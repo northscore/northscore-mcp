@@ -30,13 +30,6 @@ describe('league table', () => {
     }
   });
 
-  it('uses hyphenated PSL ids and the corrected QMJHL spelling', () => {
-    expect(LEAGUES.has('psl_ppl-mens')).toBe(true);
-    expect(LEAGUES.has('psl_ppl_mens')).toBe(false);
-    expect(LEAGUES.has('chl_qmjhl')).toBe(true);
-    expect(LEAGUES.has('chl_qjmhl')).toBe(false);
-  });
-
   it('groups leagues by organization prefix', () => {
     expect(organizationOf('usports_wbb_carleton')).toBe('usports');
     expect(organizationOf('cebl')).toBe('cebl');

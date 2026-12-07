@@ -4,11 +4,10 @@ import path from 'node:path';
 export default defineConfig({
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
   test: {
-    globals: true,
     setupFiles: ['tests/support/setup.ts'],
     environment: 'node',
     // Hermetic: config reads these at import, and `.env` never overrides them

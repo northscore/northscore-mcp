@@ -20,4 +20,4 @@ Embed a chat assistant directly in the Northscore app, reusing the same MCP tool
 
 ## Tools deliberately deferred
 
-Box-score, play-by-play, shots, analytics, team-form, transactions, player-compare — only a few major leagues support them, so they're excluded for determinism. Add later behind their own narrow per-tool league enums (see CLAUDE.md → MCP Tools).
+Box-score, play-by-play, shots, analytics, team-form, transactions, player-compare — only a few major leagues support them, so they're excluded for determinism. Add later, each limited to the leagues that support it.

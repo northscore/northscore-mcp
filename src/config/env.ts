@@ -21,7 +21,6 @@ interface Config {
   transport: TransportMode;
   host: string;
   port: number;
-  nodeEnv: string;
   logLevel: LogLevel;
   /** Host headers accepted over HTTP (DNS-rebinding protection); unset = SDK default */
   allowedHosts: string[] | undefined;
@@ -77,7 +76,6 @@ export const config: Config = {
   transport: getTransport(),
   host: getEnvVar('HOST', '127.0.0.1'),
   port: parseInt(getEnvVar('PORT', '3002'), 10),
-  nodeEnv: getEnvVar('NODE_ENV', 'development'),
   logLevel: getLogLevel(),
   allowedHosts: getAllowedHosts(),
   supabaseJwtSecret: getEnvVar('SUPABASE_JWT_SECRET', ''),

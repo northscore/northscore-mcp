@@ -1,32 +1,22 @@
 /**
- * Standard API response wrapper used by Northscore API
+ * The API's `StandardResponse` wrapper, plus the list fields that sit next to
+ * `data` on GET /games.
  */
-export interface StandardResponse<T> {
+export interface ApiEnvelope<T> {
   success: boolean;
   data: T | null;
-  error_message?: string;
-  request_id: string;
-  timestamp: string; // ISO timestamp in America/Toronto
   message?: string;
-}
-
-/** Wrapper plus the list-endpoint fields that sit next to `data` (GET /games). */
-export interface ApiEnvelope<T> extends StandardResponse<T> {
   has_more?: boolean;
   failed_leagues?: string[] | null;
 }
 
-/**
- * API Error structure returned by Northscore API
- */
+/** Error body returned by the API */
 export interface ApiError {
   error: {
     code: number; // HTTP status code
-    message: string; // Human-readable error message
-    timestamp: string; // ISO timestamp of when error occurred
-    details: Record<string, unknown>; // Additional error details
+    message: string;
+    details: Record<string, unknown>;
   };
-  type?: string; // Internal error type for easier handling
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
