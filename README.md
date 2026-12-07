@@ -130,4 +130,4 @@ npx @modelcontextprotocol/inspector node dist/index.js
 
 ## License
 
-Copyright © 2026 Northscore. All rights reserved. The source is public to read; see [LICENSE](LICENSE).
+Copyright © 2026 Northscore Inc. All rights reserved. The source is public to read; see [LICENSE](LICENSE).
