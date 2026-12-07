@@ -22,6 +22,8 @@ export function createServer(): McpServer {
   const server = new McpServer(SERVER_INFO, {
     // Keys plus array items; the largest valid get_games input is 55
     maxToolInputElements: 64,
+    // The tool list never changes, so clients have no reason to hold a stream open for updates
+    capabilities: { tools: { listChanged: false } },
     instructions:
       'Current Canadian sports data (this season, not a historical archive): games, live scores, ' +
       'results and standings for CEBL, CFL, CPL, ' +

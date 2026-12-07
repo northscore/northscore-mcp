@@ -12,5 +12,6 @@ vi.mock('@vercel/functions', () => ({
     get: (key: string) => Promise.resolve(store.get(key) ?? null),
     set: (key: string, value: unknown) => Promise.resolve(void store.set(key, value)),
   }),
+  waitUntil: () => undefined,
 }));
 beforeEach(() => store.clear());

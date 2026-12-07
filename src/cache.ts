@@ -6,11 +6,15 @@
  * failure is never an error: the value is loaded as if it had missed.
  */
 
-import { getCache } from '@vercel/functions';
+import { createHash } from 'node:crypto';
+import { getCache, waitUntil } from '@vercel/functions';
 import { errorMessage } from './errors.js';
 import { logger } from './logger.js';
 
 const NAMESPACE = 'northscore-mcp';
+
+/** The default key hash is 32-bit, and search text is caller-chosen: two keys must never meet. */
+const keyHashFunction = (key: string): string => createHash('sha256').update(key).digest('hex');
 
 /** Loads already running in this instance, so identical concurrent calls share one request. */
 const inFlight = new Map<string, Promise<unknown>>();
@@ -30,7 +34,7 @@ export async function cached<T>(
   if (running) return running as Promise<T>;
 
   const task = (async () => {
-    const cache = getCache({ namespace: NAMESPACE });
+    const cache = getCache({ namespace: NAMESPACE, keyHashFunction });
     try {
       const hit = await cache.get(key);
       if (hit != null) {
@@ -43,10 +47,13 @@ export async function cached<T>(
 
     const value = await load();
     if (shouldCache(value)) {
-      // Not awaited: a slow or failed write must not delay or fail the answer
-      void cache.set(key, value, { ttl: ttlSeconds }).catch((error: unknown) => {
-        logger.warn('Cache write failed', { key, error: errorMessage(error) });
-      });
+      // Not awaited, so a slow or failed write cannot delay the answer; `waitUntil` keeps
+      // the function alive until the write is done
+      waitUntil(
+        cache.set(key, value, { ttl: ttlSeconds }).catch((error: unknown) => {
+          logger.warn('Cache write failed', { key, error: errorMessage(error) });
+        }),
+      );
     }
     return value;
   })();

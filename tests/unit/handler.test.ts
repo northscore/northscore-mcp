@@ -54,6 +54,23 @@ describe('hosted handler', () => {
     expect(await batch.json()).toMatchObject({ error: { message: expect.stringContaining('5') } });
   });
 
+  it('refuses an unknown browser origin and a listen stream', async () => {
+    const list = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    const request = (origin: string) =>
+      new Request(URL_MCP, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: origin },
+        body: list,
+      });
+    expect((await handleMcp(request('https://evil.example'))).status).toBe(403);
+    expect((await handleMcp(request('https://claude.ai'))).status).not.toBe(403);
+
+    const listen = await post(
+      JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'subscriptions/listen' }),
+    );
+    expect(listen.status).toBe(404);
+  });
+
   it('answers the health check', async () => {
     expect(await handleHealth().json()).toMatchObject({ status: 'ok', name: 'northscore-mcp' });
   });
