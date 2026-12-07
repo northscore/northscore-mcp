@@ -1,26 +1,26 @@
 /**
- * Standard API response wrapper used by Northscore API
+ * The API's `StandardResponse` wrapper, plus the list fields that sit next to
+ * `data` on GET /games.
  */
-export interface StandardResponse<T> {
+export interface ApiEnvelope<T> {
   success: boolean;
   data: T | null;
-  error_message?: string;
-  request_id: string;
-  timestamp: string; // ISO timestamp in America/Toronto
   message?: string;
+  has_more?: boolean;
+  failed_leagues?: string[] | null;
 }
 
-/**
- * API Error structure returned by Northscore API
- */
+/** Error body returned by the API */
 export interface ApiError {
   error: {
     code: number; // HTTP status code
-    message: string; // Human-readable error message
-    timestamp: string; // ISO timestamp of when error occurred
-    details: Record<string, unknown>; // Additional error details
+    message: string;
+    details: Record<string, unknown>;
   };
-  type?: string; // Internal error type for easier handling
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }
 
 /**
@@ -28,11 +28,14 @@ export interface ApiError {
  */
 export function isApiError(response: unknown): response is ApiError {
   return (
-    typeof response === 'object' &&
-    response !== null &&
-    'error' in response &&
-    typeof (response as ApiError).error === 'object' &&
-    'code' in (response as ApiError).error &&
-    'message' in (response as ApiError).error
+    isRecord(response) &&
+    isRecord(response.error) &&
+    'code' in response.error &&
+    'message' in response.error
   );
+}
+
+/** Type guard for a successful wrapper with a non-null `data`. */
+export function isSuccessEnvelope<T>(response: unknown): response is ApiEnvelope<T> & { data: T } {
+  return isRecord(response) && response.success === true && response.data != null;
 }

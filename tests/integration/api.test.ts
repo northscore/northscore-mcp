@@ -1,71 +1,117 @@
 /**
- * Integration smoke test — one real API call per league family + aggregate.
+ * Integration smoke test against a running Northscore API (and the entity
+ * directory when SUPABASE_URL is set). Manual, not part of `pnpm test`:
  *
- * Manual-only (not part of `pnpm test`). Requires the Northscore API running
- * locally and a valid .env. Run with: pnpm test:integration
+ *   NORTHSCORE_STATS_API_KEY=<key> NORTHSCORE_API_BASE_URL=http://localhost:8080/api/v1 \
+ *     pnpm test:integration
+ *
+ * Needs the API that serves GET /games. Upstream outages (5xx) are reported as
+ * skips, since they say nothing about this code; anything else fails the run.
  */
 
-import {
-  fetchGames,
-  fetchStandings,
-  fetchLeaderboard,
-  fetchTeamStats,
-  fetchTeamInfo,
-  fetchTeamRoster,
-  fetchAggregateGames,
-} from '../../src/services/index.js';
+import { LEAGUES } from '../../src/constants/leagues.js';
+import { fetchEnvelope, NorthscoreApiClientError } from '../../src/services/api/client.js';
+import { isDirectoryConfigured } from '../../src/services/entities.js';
+import { getGames, findNextGame, getStandings, searchLeagues } from '../../src/services/index.js';
 
 let passed = 0;
 let failed = 0;
+let skipped = 0;
 
-async function check(name: string, fn: () => Promise<unknown>): Promise<void> {
+async function check(name: string, fn: () => Promise<string>): Promise<void> {
   try {
-    const result = await fn();
-    const count = Array.isArray(result)
-      ? result.length
-      : typeof result === 'object' && result !== null && 'games' in result
-        ? (result as { games: unknown[] }).games.length
-        : 1;
-    console.log(`✅ ${name} (${count} item${count === 1 ? '' : 's'})`);
+    console.info(`PASS ${name}: ${await fn()}`);
     passed++;
   } catch (error) {
-    console.error(`❌ ${name}: ${error instanceof Error ? error.message : error}`);
+    if (error instanceof NorthscoreApiClientError && error.statusCode >= 500) {
+      console.info(`SKIP ${name}: upstream unavailable (${error.statusCode})`);
+      skipped++;
+      return;
+    }
+    console.error(`FAIL ${name}: ${error instanceof Error ? error.message : String(error)}`);
     failed++;
   }
 }
 
-const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
+function assert(condition: boolean, message: string): void {
+  if (!condition) throw new Error(message);
+}
 
-// One smoke call per league family, exercising each path quirk
-await check('CEBL games', () => fetchGames('cebl'));
-await check('CFL standings', () => fetchStandings('cfl'));
-await check('CPL leaderboard', () => fetchLeaderboard('cpl'));
-await check('HoopQueens standings', () => fetchStandings('hoopqueens'));
-await check('NSL team stats', () => fetchTeamStats('nsl'));
-await check('MWBA games (via /schedule)', () => fetchGames('mwba'));
-await check('CHL (OHL) standings', () => fetchStandings('chl_ohl'));
-await check('U SPORTS mbb standings', () => fetchStandings('usports_mbb'));
-await check('OCAA mvb standings', () => fetchStandings('ocaa_mvb'));
-await check('ACAC mbb leaderboard', () => fetchLeaderboard('acac_mbb'));
-await check('PACWEST wvb team stats', () => fetchTeamStats('pacwest_wvb'));
-await check('ACAA msoc games', () => fetchGames('acaa_msoc'));
-await check('MCAC mbb roster (Canadian Mennonite University)', () =>
-  fetchTeamRoster('mcac_mbb', 'Canadian Mennonite University'),
-);
-await check('PSL opl-1-mens games (slug mapping)', () => fetchGames('psl_opl_1_mens'));
+// Every league id in the constants table must be accepted by GET /games (422 = unknown id)
+const leagueIds = [...LEAGUES.keys()];
+for (let i = 0; i < leagueIds.length; i += 15) {
+  const batch = leagueIds.slice(i, i + 15);
+  await check(`games accepts ${batch[0]}..${batch.at(-1)}`, async () => {
+    const { data } = await fetchEnvelope<unknown[]>('/games', { league_ids: batch, limit: 1 });
+    return `${data.length} game`;
+  });
+}
 
-// Aggregate scopes
-await check('Aggregate pro games (today)', () => fetchAggregateGames('pro', today, today));
-await check('Aggregate usports games (today)', () => fetchAggregateGames('usports', today, today));
-await check('Aggregate ccaa games (today)', () => fetchAggregateGames('ccaa', today, today));
+// Standings: one league per family and per response shape
+const standingsLeagues = [
+  'cfl', // keyed EAST/WEST
+  'cebl', // keyed WEST/EAST
+  'cpl', // TOTAL/HOME/AWAY must collapse to one table
+  'hoopqueens',
+  'npl',
+  'nsl', // flat list
+  'mwba',
+  'chl_ohl', // flat list with divisions
+  'cjhl_ojhl',
+  'psl_ppl-mens',
+  'usports_wbb', // keyed by conference
+  'ocaa_mbb', // college conference
+  'acac_mvb',
+  'pacwest_wsoc',
+  'acaa_wbb',
+  'mcac_mbb',
+];
+for (const league_id of standingsLeagues) {
+  await check(`standings ${league_id}`, async () => {
+    const output = await getStandings({ league_id });
+    const rows = output.tables.flatMap((table) => table.rows);
+    assert(rows.length > 0, 'no rows');
+    const ids = rows.map((row) => row.entity_id);
+    assert(new Set(ids).size === ids.length, 'duplicate teams');
+    return `${output.tables.length} table(s), ${rows.length} rows`;
+  });
+}
 
-// Team-specific paths incl. URL encoding
-await check('CEBL team info (brampton)', () => fetchTeamInfo('cebl', 'brampton'));
-await check("U SPORTS team info (Queen's — URL encoding)", () =>
-  fetchTeamInfo('usports_mbb', "Queen's"),
-);
-await check('CHL team info (london-knights)', () => fetchTeamInfo('chl_ohl', 'london-knights'));
-await check('CFL roster (alouettes)', () => fetchTeamRoster('cfl', 'alouettes'));
+// Search, then games and next game for the team it found
+await check('search carleton, games and next game', async () => {
+  assert(isDirectoryConfigured(), 'SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are not set');
+  const { results } = await searchLeagues({
+    query: 'carleton',
+    kind: 'team',
+    sport: 'basketball',
+    limit: 5,
+  });
+  const team = results.find((result) => result.entity_id === 'usports_wbb_carleton');
+  assert(Boolean(team?.href), 'team or its page link missing');
 
-console.log(`\n${passed} passed, ${failed} failed`);
+  const games = await getGames({
+    team_ids: ['usports_wbb_carleton'],
+    status: 'all',
+    limit: 5,
+    order: 'desc',
+    start_date: '2026-09-01',
+    end_date: '2027-03-31',
+  });
+  assert(games.count > 0, 'no games');
+  const next = await findNextGame({ team_id: 'usports_wbb_carleton' });
+  return `${results.length} results, ${games.count} games, next game ${next.game?.start_time ?? 'none'}`;
+});
+
+await check('worst case: 100 games across all leagues', async () => {
+  const output = await getGames({
+    status: 'all',
+    limit: 100,
+    order: 'asc',
+    start_date: '2026-12-01',
+    end_date: '2027-03-01',
+  });
+  return `${output.count} games, ${JSON.stringify(output).length} bytes, partial=${output.partial}`;
+});
+
+console.info(`\n${passed} passed, ${failed} failed, ${skipped} skipped`);
 process.exit(failed > 0 ? 1 : 0);

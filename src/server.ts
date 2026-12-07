@@ -3,13 +3,14 @@
  */
 
 import { McpServer } from '@modelcontextprotocol/server';
-import { registerGetGamesByDateTool } from './tools/games-by-date.js';
-import { registerGetGamesTool } from './tools/games.js';
-import { registerGetStandingsTool } from './tools/standings.js';
-import { registerGetLeaderboardTool } from './tools/leaderboard.js';
-import { registerGetTeamInfoTool } from './tools/team-info.js';
-import { registerGetTeamStatsTool } from './tools/team-stats.js';
-import { registerGetTeamRosterTool } from './tools/team-roster.js';
+import {
+  findNextGameTool,
+  getGamesTool,
+  getStandingsTool,
+  searchLeaguesTool,
+} from './contract/index.js';
+import { findNextGame, getGames, getStandings, searchLeagues } from './services/index.js';
+import { registerTool } from './tools/helpers.js';
 
 export const SERVER_INFO = {
   name: 'northscore-mcp',
@@ -19,24 +20,22 @@ export const SERVER_INFO = {
 
 export function createServer(): McpServer {
   const server = new McpServer(SERVER_INFO, {
-    // Every tool takes a handful of scalar args — reject oversized payloads early
-    maxToolInputElements: 50,
+    // Keys plus array items; the largest valid get_games input is 55
+    maxToolInputElements: 64,
     instructions:
-      'Canadian sports statistics: games, standings, leaderboards, team info/stats/rosters ' +
-      'across CEBL, CFL, CPL, HoopQueens, NSL, MWBA, CHL, U SPORTS, CCAA colleges ' +
-      '(OCAA, ACAC, PACWEST, ACAA, MCAC) and PSL. ' +
-      'For "games today/this week" across leagues use get_games_by_date; for one league\'s ' +
-      'schedule use get_games. Entity IDs (league_entity_id, team_entity_id) are stable ' +
-      'across tools — use them to correlate results.',
+      'Current Canadian sports data (this season, not a historical archive): games, live scores, ' +
+      'results and standings for CEBL, CFL, CPL, ' +
+      'HoopQueens, NSL, MWBA, NPL, CHL, CJHL, PSL, U SPORTS and CCAA colleges. ' +
+      'Tools take canonical entity ids (e.g. "cebl", "chl_ohl", "usports_wbb_carleton"), not ' +
+      'names: search_leagues turns a name into ids. Results marked "partial" are missing the ' +
+      'leagues listed in "failed_leagues". Every result links to northscore.ca where known.',
   });
 
-  registerGetGamesByDateTool(server);
-  registerGetGamesTool(server);
-  registerGetStandingsTool(server);
-  registerGetLeaderboardTool(server);
-  registerGetTeamInfoTool(server);
-  registerGetTeamStatsTool(server);
-  registerGetTeamRosterTool(server);
+  // Registration order is the tools/list order
+  registerTool(server, searchLeaguesTool, searchLeagues);
+  registerTool(server, getGamesTool, getGames);
+  registerTool(server, getStandingsTool, getStandings);
+  registerTool(server, findNextGameTool, findNextGame);
 
   return server;
 }

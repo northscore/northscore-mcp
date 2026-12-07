@@ -10,27 +10,24 @@ MCP (Model Context Protocol) server for [**Northscore**](https://www.northscore.
 
 ![Demo: Northscore MCP in Claude Code](assets/northscore_mcp_v0_demo.gif)
 
-*Demo showing Claude Code using the Northscore MCP — fetching league standings, then following up to get the top scorer using the same conversation context.*
+*Demo showing Claude Code using the Northscore MCP — fetching league standings, then following up in the same conversation context (recorded with an earlier tool set).*
 
 Built with TypeScript following [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) and [OpenAI Apps SDK](https://developers.openai.com/apps-sdk) standards.
 
 ## Overview
 
-The Northscore MCP Server enables AI agents to query Northscore's sports data securely — 7 tools covering 10 Canadian league families (CEBL, CFL, CPL, HoopQueens, NSL, MWBA, CHL, U SPORTS, CCAA colleges — OCAA, ACAC, PACWEST, ACAA, MCAC — and PSL), served over **stdio** (local clients like Claude Desktop) and **Streamable HTTP** (remote hosts like ChatGPT and Claude web).
+The Northscore MCP Server enables AI agents to query Northscore's sports data securely — 4 tools covering Canadian leagues (CEBL, CFL, CPL, HoopQueens, NSL, MWBA, NPL, CHL, CJHL, U SPORTS, CCAA colleges — OCAA, ACAC, PACWEST, ACAA, MCAC — and PSL), served over **stdio** (local clients like Claude Desktop) and **Streamable HTTP** (remote hosts like ChatGPT and Claude web).
 
 ### Tools
 
 | Tool | Purpose |
 |---|---|
-| `get_games_by_date` | Cross-league games for today / this week / a date range |
-| `get_games` | Single-league schedule and scores |
-| `get_standings` | League standings |
-| `get_leaderboard` | Top stat leaders |
-| `get_team_info` | Team record, division, streak |
-| `get_team_stats` | Team statistics |
-| `get_team_roster` | Team roster |
+| `search_leagues` | Find leagues, organizations and teams by name; returns canonical entity ids, capabilities and northscore.ca links |
+| `get_games` | Schedules, live scores and results with filters (sport, leagues, organizations, teams, status, dates) |
+| `get_standings` | Standings for one league, one table per conference or division |
+| `find_next_game` | Next scheduled game for a team |
 
-Each tool exposes only the leagues its endpoint actually supports (per-tool enums) — see [AGENTS.md](./AGENTS.md) for the full coverage matrix.
+Tools take canonical entity ids (for example `usports_wbb_carleton`), never free-text names: call `search_leagues` first to get them. See [AGENTS.md](./AGENTS.md) for inputs, outputs and architecture.
 
 ## Documentation
 
@@ -59,11 +56,15 @@ Project context, tool definitions, and architecture live in [AGENTS.md](./AGENTS
    cp .env.example .env
    ```
 
-   Edit `.env` and add your Northscore API key:
+   Edit `.env` and add your Northscore API key and the public entity directory (search and page links):
 
    ```env
    NORTHSCORE_STATS_API_KEY=your_api_key_here
+   SUPABASE_URL=https://your-project.supabase.co
+   SUPABASE_PUBLISHABLE_KEY=your_publishable_key
    ```
+
+   Without the two `SUPABASE_*` values, `search_leagues` is off and results have no page links.
 
 3. **Run the server:**
    ```bash
@@ -93,11 +94,13 @@ docker build -t northscore-mcp .
 docker compose -f docker-compose.local.yml up   # runs against the local API container
 ```
 
-Requires: `.env` file with `NORTHSCORE_STATS_API_KEY` and `SUPABASE_JWT_SECRET`. The API rejects unknown `Host` headers, so the API container must allow `northscore-api`: set `ALLOWED_HOSTS=localhost,127.0.0.1,northscore-api` in the API's `.env.local` (it replaces the defaults, so keep localhost).
+Requires: `.env` file with `NORTHSCORE_STATS_API_KEY`, `SUPABASE_JWT_SECRET`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. The API rejects unknown `Host` headers, so the API container must allow `northscore-api`: set `ALLOWED_HOSTS=localhost,127.0.0.1,northscore-api` in the API's `.env.local` (it replaces the defaults, so keep localhost).
 
 ### Claude Desktop (stdio)
 
 Run `pnpm build`, then point Claude Desktop at `dist/index.js`:
+
+The API must serve `GET /games` (not yet in production; point `NORTHSCORE_API_BASE_URL` at a build that has it).
 
 ```json
 "northscore": {
@@ -105,7 +108,9 @@ Run `pnpm build`, then point Claude Desktop at `dist/index.js`:
   "args": ["/absolute/path/to/northscore-mcp/dist/index.js"],
   "env": {
     "NORTHSCORE_STATS_API_KEY": "123",
-    "NORTHSCORE_API_BASE_URL": "http://localhost:8080/api/v1"
+    "NORTHSCORE_API_BASE_URL": "http://localhost:8080/api/v1",
+    "SUPABASE_URL": "https://your-project.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "your_publishable_key"
   }
 }
 ```
@@ -122,3 +127,7 @@ npx @modelcontextprotocol/inspector node dist/index.js
 
 - [Model Context Protocol SDK](https://github.com/modelcontextprotocol/typescript-sdk)
 - [OpenAI Apps SDK](https://developers.openai.com/apps-sdk)
+
+## License
+
+Copyright © 2026 Northscore Inc. All rights reserved. The source is public to read; see [LICENSE](LICENSE).

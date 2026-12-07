@@ -2,90 +2,114 @@
  * Shared helpers for MCP tool implementations.
  */
 
-import type { CallToolResult } from '@modelcontextprotocol/server';
+import type {
+  CallToolResult,
+  McpServer,
+  ToolAnnotations,
+  ToolCallback,
+} from '@modelcontextprotocol/server';
+import { z } from 'zod';
 import { CHARACTER_LIMIT } from '../constants/index.js';
+import { ToolError, errorMessage } from '../errors.js';
 import { logger } from '../logger.js';
 import { NorthscoreApiClientError } from '../services/index.js';
 
 /**
- * Build a successful tool result: compact JSON text fallback + structured content.
+ * Successful result: the data as `structuredContent`, and the same JSON (minified) as text
+ * for clients that only read `content`, as the spec asks.
  */
-export function successResult(output: Record<string, unknown>): CallToolResult {
-  return {
-    content: [{ type: 'text', text: JSON.stringify(output) }],
-    structuredContent: output,
-  };
+export function successResult(data: Record<string, unknown>): CallToolResult {
+  const text = JSON.stringify(data);
+  // Safety net: refuse an oversized result rather than silently cutting it
+  if (text.length > CHARACTER_LIMIT) {
+    return errorResult(
+      new ToolError(
+        `The result is too large (${text.length} characters). Narrow the request: fewer leagues or teams, or a shorter date range.`,
+      ),
+    );
+  }
+  return { content: [{ type: 'text', text }], structuredContent: data };
 }
 
-/**
- * Build an error tool result with an actionable message.
- */
+const validationErrorsSchema = z.array(
+  z.object({ location: z.string().optional(), message: z.string() }),
+);
+
+function validationDetails(details: Record<string, unknown>): string {
+  const parsed = validationErrorsSchema.safeParse(details.errors);
+  if (!parsed.success || parsed.data.length === 0) return '';
+  return ` ${parsed.data.map((e) => `${e.location ?? 'request'}: ${e.message}`).join('; ')}.`;
+}
+
+/** An actionable message for each class of API failure. */
+export function describeApiError(error: NorthscoreApiClientError): string {
+  const retryAfter = error.details.retry_after_seconds;
+  const wait = typeof retryAfter === 'number' ? ` Retry in ${retryAfter} seconds.` : '';
+  const { detail } = error.details;
+
+  switch (error.type) {
+    case 'VALIDATION_ERROR':
+      return `The Northscore API rejected the request.${validationDetails(error.details)} Check the ids with search_leagues.`;
+    case 'RATE_LIMIT':
+      return `The Northscore API is rate limiting requests.${wait || ' Retry shortly.'}`;
+    case 'SERVER_ERROR': {
+      // Only the /games message naming the failed leagues is meant for callers
+      const failed =
+        typeof detail === 'string' && detail.startsWith('Could not load games')
+          ? ` ${detail}.`
+          : '';
+      return `Northscore data is temporarily unavailable.${failed}${wait || ' Retry shortly.'}`;
+    }
+    case 'TIMEOUT':
+      return 'The Northscore API took too long to answer. Retry, or narrow the request.';
+    case 'NETWORK_ERROR':
+      return 'Could not reach the Northscore API. Retry shortly.';
+    case 'FORBIDDEN':
+      return 'The server is not authorized to call the Northscore API. This is a server configuration problem.';
+    case 'NOT_FOUND':
+      return 'The Northscore API has no data for this request. Check the ids with search_leagues.';
+    case 'API_ERROR':
+      return `The Northscore API returned an error (HTTP ${error.statusCode}).`;
+  }
+}
+
 export function errorResult(error: unknown): CallToolResult {
-  let message = error instanceof Error ? error.message : 'Unknown error';
+  let message: string;
+  if (error instanceof ToolError) message = error.message;
+  else if (error instanceof NorthscoreApiClientError) message = describeApiError(error);
+  else message = 'Unexpected server error. Retry, and report it if it persists.';
 
-  if (error instanceof NorthscoreApiClientError) {
-    if (error.statusCode === 404) {
-      message = `${message}. The team or resource was not found — check the team name spelling for this league (slug-based leagues like CHL/NSL/MWBA/PSL use kebab-case, e.g. "london-knights").`;
-    } else if (error.statusCode === 422) {
-      message = `${message}. The API rejected a parameter — check the values against the details below.`;
+  logger.warn('Tool returned error', {
+    error: errorMessage(error),
+  });
+  return { content: [{ type: 'text', text: message }], isError: true };
+}
+
+interface ToolContract<Input extends z.ZodType, Output extends z.ZodType<Record<string, unknown>>> {
+  name: string;
+  title: string;
+  description: string;
+  annotations: ToolAnnotations;
+  inputSchema: Input;
+  outputSchema: Output;
+}
+
+/** Register a contract tool: `run` returns the structured result, or throws for an error result. */
+export function registerTool<
+  Input extends z.ZodType,
+  Output extends z.ZodType<Record<string, unknown>>,
+>(
+  server: McpServer,
+  { name, ...config }: ToolContract<Input, Output>,
+  run: (input: z.output<Input>) => Promise<z.output<Output>>,
+): void {
+  const handler = async (input: z.output<Input>): Promise<CallToolResult> => {
+    try {
+      return successResult(await run(input));
+    } catch (error) {
+      return errorResult(error);
     }
-    if (Object.keys(error.details).length > 0) {
-      const details = JSON.stringify(error.details);
-      message = `${message} Details: ${details.length > 1500 ? `${details.slice(0, 1500)}…` : details}`;
-    }
-  }
-
-  const output = {
-    success: false,
-    error: message,
-    ...(error instanceof NorthscoreApiClientError && { status_code: error.statusCode }),
   };
-
-  logger.warn('Tool returned error', { error: message });
-
-  return {
-    content: [{ type: 'text', text: JSON.stringify(output) }],
-    structuredContent: output,
-    isError: true,
-  };
-}
-
-export interface TruncationInfo {
-  truncated: boolean;
-  truncation_message?: string;
-}
-
-/**
- * Truncate a list so the serialized output stays under CHARACTER_LIMIT.
- * Halves the list until it fits; reports what was dropped.
- */
-export function truncateList<T>(items: T[]): { items: T[]; info: TruncationInfo } {
-  let current = items;
-  while (current.length > 1 && JSON.stringify(current).length > CHARACTER_LIMIT) {
-    current = current.slice(0, Math.ceil(current.length / 2));
-  }
-
-  if (current.length === items.length) {
-    return { items, info: { truncated: false } };
-  }
-  return {
-    items: current,
-    info: {
-      truncated: true,
-      truncation_message: `Response truncated from ${items.length} to ${current.length} items to stay within the size limit. Narrow the request (e.g. filter by team or a shorter date range) to see the rest.`,
-    },
-  };
-}
-
-/**
- * Format a Date as YYYY-MM-DD in the America/Toronto timezone
- * (Northscore is Canadian sports data — "today" means Toronto's today).
- */
-export function torontoDateString(date: Date): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Toronto',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
+  // The SDK's callback type cannot be resolved for a generic schema; `run` carries the real types
+  server.registerTool(name, config, handler as ToolCallback<Input>);
 }

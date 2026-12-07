@@ -1,135 +1,89 @@
 /**
- * League system identifiers — single source of truth.
- *
- * MCP identifiers use underscores (e.g. `psl_opl_1_mens`); the endpoint
- * builders map them to API path segments (e.g. `/psl/opl-1-mens`).
- * Per-tool enums below include only the league families each Northscore
- * endpoint actually supports, so unsupported leagues never appear as
- * valid options to the model.
+ * Every league the Northscore API serves, keyed by canonical entity id
+ * (`cebl`, `chl_ohl`, `usports_wbb`, `psl_ppl-mens`). The part before the first
+ * `_` is the organization. Mirrors the API's own league list: the integration
+ * test checks every id against the live API.
  */
 
-/** Pro/simple leagues mounted directly at /{league} */
-export const SIMPLE_LEAGUES = ['cebl', 'cfl', 'cpl', 'hoopqueens', 'nsl', 'mwba'] as const;
+import type { Sport } from '../contract/index.js';
 
-/** CHL hockey leagues — path /chl/{league} */
-export const CHL_LEAGUES = ['chl_ohl', 'chl_whl', 'chl_qjmhl'] as const;
+export interface League {
+  id: string;
+  sport: Sport;
+  /** Standings route (current season); null = the API has no standings. */
+  standingsPath: string | null;
+}
 
-/** U SPORTS leagues — path /usports/{sport}/{league} */
-export const USPORTS_LEAGUES = [
-  'usports_mbb',
-  'usports_wbb',
-  'usports_mvb',
-  'usports_wvb',
-  'usports_mfb',
-  'usports_msoc',
-  'usports_wsoc',
-  'usports_mhky',
-  'usports_whky',
-] as const;
+const leagues = new Map<string, League>();
 
-/**
- * CCAA college leagues — path /{conference}/{sport}/{league}.
- * Conferences: OCAA (Ontario), ACAC (Alberta), PACWEST (BC), ACAA (Atlantic),
- * MCAC (Manitoba). All share the same endpoints and league codes.
- */
-export const CCAA_LEAGUES = [
-  'ocaa_mbb',
-  'ocaa_wbb',
-  'ocaa_mvb',
-  'ocaa_wvb',
-  'ocaa_msoc',
-  'ocaa_wsoc',
-  'acac_mbb',
-  'acac_wbb',
-  'acac_mvb',
-  'acac_wvb',
-  'acac_msoc',
-  'acac_wsoc',
-  'pacwest_mbb',
-  'pacwest_wbb',
-  'pacwest_mvb',
-  'pacwest_wvb',
-  'pacwest_msoc',
-  'pacwest_wsoc',
-  'acaa_mbb',
-  'acaa_wbb',
-  'acaa_mvb',
-  'acaa_wvb',
-  'acaa_msoc',
-  'acaa_wsoc',
-  'mcac_mbb',
-  'mcac_wbb',
-  'mcac_mvb',
-  'mcac_wvb',
-  'mcac_msoc',
-  'mcac_wsoc',
-] as const;
+function add(id: string, sport: Sport, standingsPath: string | null): void {
+  leagues.set(id, { id, sport, standingsPath });
+}
 
-/** PSL soccer sub-leagues — path /psl/{league} (hyphenated slugs) */
-export const PSL_LEAGUES = [
-  'psl_ppl_mens',
-  'psl_ppl_womens',
-  'psl_apl_mens',
-  'psl_apl_womens',
-  'psl_bcpl_mens',
-  'psl_bcpl_womens',
-  'psl_opl_1_mens',
-  'psl_opl_1_womens',
-  'psl_opl_2_mens',
-  'psl_opl_2_womens',
-  'psl_opl_3_mens',
-  'psl_opl_3_womens',
-  'psl_opl_u20_mens',
-  'psl_opl_u20_womens',
-] as const;
+// Single-league organizations: /{id}/standings
+add('cfl', 'football', '/cfl/standings');
+add('cpl', 'soccer', '/cpl/standings');
+add('cebl', 'basketball', '/cebl/standings');
+add('hoopqueens', 'basketball', '/hoopqueens/standings');
+add('npl', 'basketball', '/npl/standings');
+add('nsl', 'soccer', '/nsl/standings');
+add('mwba', 'basketball', '/mwba/standings');
 
-/** Every supported league system (get_games, get_standings, get_team_info) */
-export const ALL_LEAGUES = [
-  ...SIMPLE_LEAGUES,
-  ...CHL_LEAGUES,
-  ...USPORTS_LEAGUES,
-  ...CCAA_LEAGUES,
-  ...PSL_LEAGUES,
-] as const;
+for (const code of ['ohl', 'whl', 'qmjhl']) {
+  add(`chl_${code}`, 'ice_hockey', `/chl/${code}/standings`);
+}
 
-/** Leagues with a /leaderboard endpoint */
-export const LEADERBOARD_LEAGUES = [
-  'cebl',
-  'cfl',
-  'cpl',
-  'hoopqueens',
-  ...USPORTS_LEAGUES,
-  ...CCAA_LEAGUES,
-] as const;
+for (const code of ['ajhl', 'cchl', 'mjhl', 'nojhl', 'ojhl', 'sijhl', 'sjhl', 'mhl', 'lhjaaaq']) {
+  add(`cjhl_${code}`, 'ice_hockey', `/cjhl/${code}/standings`);
+}
 
-/** Leagues with a /teams/statistics endpoint (all except MWBA and PSL) */
-export const TEAM_STATS_LEAGUES = [
-  'cebl',
-  'cfl',
-  'cpl',
-  'hoopqueens',
-  'nsl',
-  ...CHL_LEAGUES,
-  ...USPORTS_LEAGUES,
-  ...CCAA_LEAGUES,
-] as const;
+for (const tier of ['ppl', 'apl', 'bcpl', 'opl-1', 'opl-2', 'opl-3', 'opl-u20']) {
+  for (const gender of ['mens', 'womens']) {
+    add(`psl_${tier}-${gender}`, 'soccer', `/psl/${tier}-${gender}/standings`);
+  }
+}
 
-/** Leagues with a /teams/{team}/roster endpoint (all except NSL, CHL and PSL) */
-export const TEAM_ROSTER_LEAGUES = [
-  'cebl',
-  'cfl',
-  'cpl',
-  'hoopqueens',
-  'mwba',
-  ...USPORTS_LEAGUES,
-  ...CCAA_LEAGUES,
-] as const;
+/** College league code -> sport; also the sport path segment of its routes. */
+const COLLEGE_CODES = {
+  mbb: 'basketball',
+  wbb: 'basketball',
+  mvb: 'volleyball',
+  wvb: 'volleyball',
+  msoc: 'soccer',
+  wsoc: 'soccer',
+} as const satisfies Record<string, Sport>;
 
-/** Cross-league aggregate scopes — /aggregate/games/{scope} */
-export const AGGREGATE_SCOPES = ['pro', 'usports', 'ccaa'] as const;
+const USPORTS_CODES = {
+  ...COLLEGE_CODES,
+  mfb: 'football',
+  mhky: 'ice_hockey',
+  whky: 'ice_hockey',
+} as const satisfies Record<string, Sport>;
 
-export type LeagueSystem = (typeof ALL_LEAGUES)[number];
-export type LeaderboardLeague = (typeof LEADERBOARD_LEAGUES)[number];
-export type TeamStatsLeague = (typeof TEAM_STATS_LEAGUES)[number];
-export type TeamRosterLeague = (typeof TEAM_ROSTER_LEAGUES)[number];
-export type AggregateScope = (typeof AGGREGATE_SCOPES)[number];
+for (const [code, sport] of Object.entries(USPORTS_CODES)) {
+  add(`usports_${code}`, sport, `/usports/${sport}/${code}/standings`);
+}
+// Schedule only: the API has no standings for these
+add('usports_wrug', 'rugby', null);
+add('usports_wfh', 'field_hockey', null);
+
+for (const conference of ['ocaa', 'acac', 'pacwest', 'acaa', 'mcac']) {
+  for (const [code, sport] of Object.entries(COLLEGE_CODES)) {
+    add(`${conference}_${code}`, sport, `/${conference}/${sport}/${code}/standings`);
+  }
+}
+// National championships: games only
+for (const [code, sport] of Object.entries(COLLEGE_CODES)) {
+  add(`ccaa_${code}`, sport, null);
+}
+
+export const LEAGUES: ReadonlyMap<string, League> = leagues;
+
+export function organizationOf(entityId: string): string {
+  return entityId.split('_', 1)[0] ?? entityId;
+}
+
+/** Leagues of one organization, e.g. every `chl_*` league. */
+export function leaguesOfOrganization(organizationId: string): League[] {
+  return [...LEAGUES.values()].filter((league) => organizationOf(league.id) === organizationId);
+}

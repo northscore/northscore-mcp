@@ -534,6 +534,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Games
+         * @description Schedules, live scores and results across every league, as one flat list sorted by start time.
+         *
+         *     - Different filters combine with AND; several values in one filter with OR. Repeat a
+         *       parameter to send several values: `?league_ids=cebl&league_ids=cpl`.
+         *     - Ids are canonical entity ids. A league or organization filter also matches a game through
+         *       its teams, so `league_ids=acac_mbb` includes an ACAC team's nationals game.
+         *     - Dates are whole days in `timezone`. With no dates: today and the next 14 days, so pass a
+         *       `start_date` in the past for results.
+         *     - With no league, organization or team filter, every league is searched except PSL.
+         *     - `league_entity_id` and `sport` are normalized: `chl_ohl` (not `ohl`), `soccer` (not `msc`).
+         *     - `has_more` means more games matched than `limit`: narrow the dates or filters to see them.
+         *     - A non-empty `failed_leagues` means the list is partial; those leagues can be retried.
+         *
+         *     Next game for a team: `?team_ids=cebl_calgary&status=scheduled&limit=1` with an `end_date`
+         *     up to a year ahead.
+         */
+        get: operations["list_games_api_v1_games_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cebl/games": {
         parameters: {
             query?: never;
@@ -2012,6 +2046,8 @@ export interface paths {
         /**
          * Get Games
          * @description Get CHL games schedule for a league
+         *
+         *     `league` is ohl, whl or qmjhl; the legacy spelling `qjmhl` is accepted as an alias for qmjhl.
          */
         get: operations["get_games_api_v1_chl__league__games_get"];
         put?: never;
@@ -2032,6 +2068,8 @@ export interface paths {
         /**
          * Get Standings
          * @description Get CHL standings for a league
+         *
+         *     `league` is ohl, whl or qmjhl; the legacy spelling `qjmhl` is accepted as an alias for qmjhl.
          */
         get: operations["get_standings_api_v1_chl__league__standings_get"];
         put?: never;
@@ -2052,6 +2090,8 @@ export interface paths {
         /**
          * Get Team Info
          * @description Get specific CHL team information
+         *
+         *     `league` is ohl, whl or qmjhl; the legacy spelling `qjmhl` is accepted as an alias for qmjhl.
          */
         get: operations["get_team_info_api_v1_chl__league__teams__team_name__info_get"];
         put?: never;
@@ -2072,6 +2112,8 @@ export interface paths {
         /**
          * Get Team Statistics
          * @description Get CHL team statistics for a specific team
+         *
+         *     `league` is ohl, whl or qmjhl; the legacy spelling `qjmhl` is accepted as an alias for qmjhl.
          */
         get: operations["get_team_statistics_api_v1_chl__league__teams__team_name__statistics_get"];
         put?: never;
@@ -2092,6 +2134,8 @@ export interface paths {
         /**
          * Get All Team Statistics
          * @description Get CHL team statistics for all teams in the league
+         *
+         *     `league` is ohl, whl or qmjhl; the legacy spelling `qjmhl` is accepted as an alias for qmjhl.
          */
         get: operations["get_all_team_statistics_api_v1_chl__league__teams_statistics_get"];
         put?: never;
@@ -3152,6 +3196,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Seasons
+         * @description Season dates for every league. A league is in season when ``start <= today <= end``.
+         */
+        get: operations["get_seasons_api_v1_seasons_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3992,11 +4056,119 @@ export interface components {
             gender?: string | null;
         };
         /**
+         * Game
+         * @description A game with its league and sport always set, in canonical form.
+         * @example {
+         *       "away_team": {
+         *         "score": 17,
+         *         "team": {
+         *           "abbreviation": "HAM",
+         *           "id": "HAM",
+         *           "name": {
+         *             "en": "Hamilton Tiger-Cats"
+         *           },
+         *           "team_entity_id": "cfl_hamilton_tiger_cats"
+         *         }
+         *       },
+         *       "broadcast": [
+         *         "CBC"
+         *       ],
+         *       "competition": "REGULAR",
+         *       "date": "2025-04-25T19:30:00Z",
+         *       "home_team": {
+         *         "score": 24,
+         *         "team": {
+         *           "abbreviation": "TOR",
+         *           "id": "TOR",
+         *           "name": {
+         *             "en": "Toronto Argonauts"
+         *           },
+         *           "team_entity_id": "cfl_toronto_argonauts"
+         *         }
+         *       },
+         *       "id": "CFL-2025-04-25-TOR-HAM",
+         *       "league_entity_id": "cfl",
+         *       "league_id": "cfl",
+         *       "status": "FINAL",
+         *       "venue": "BMO Field"
+         *     }
+         */
+        Game: {
+            /**
+             * League Entity Id
+             * @description Canonical league entity id, e.g. `chl_ohl`
+             */
+            league_entity_id: string;
+            /**
+             * Id
+             * @description Source game id, or a stable id built when the source has none
+             */
+            id: string;
+            /**
+             * Livestats Id
+             * @description Live stats game ID for gamecast routes
+             */
+            livestats_id?: string | null;
+            /**
+             * Slug
+             * @description Human-readable URL slug, e.g. 2026-07-04-brampton-at-calgary
+             */
+            slug?: string | null;
+            /**
+             * Date
+             * @description ISO 8601 date/time of the game
+             */
+            date?: string | null;
+            /**
+             * Time Tbd
+             * @description True when only the game's date is known; `date` is then local midnight
+             */
+            time_tbd?: boolean | null;
+            /** @description Current status of the game */
+            status: components["schemas"]["GameStatus"];
+            /**
+             * Status Text
+             * @description Source's live status text, e.g. '4th - 00:06' or 'Halftime'; None unless live
+             */
+            status_text?: string | null;
+            /**
+             * Period
+             * @description Current period, quarter or half, e.g. '4th' or 'OT'
+             */
+            period?: string | number | null;
+            /**
+             * Clock
+             * @description Live game clock, e.g. '04:12'
+             */
+            clock?: string | null;
+            /** @description Home team details and score */
+            home_team: components["schemas"]["TeamScore"];
+            /** @description Away team details and score */
+            away_team: components["schemas"]["TeamScore"];
+            /**
+             * League Id
+             * @description Identifier for the league
+             */
+            league_id: string;
+            /** @description Competition type */
+            competition?: components["schemas"]["GameCompetition"] | null;
+            /** Venue */
+            venue?: string | null;
+            /** Broadcast */
+            broadcast?: string[];
+            sport: components["schemas"]["GameSport"];
+        };
+        /**
          * GameCompetition
          * @description Type of competition for a game.
          * @enum {string}
          */
         GameCompetition: "REGULAR" | "PLAYOFFS" | "CHAMPIONSHIP" | "ALL_STAR" | "PRE_SEASON";
+        /**
+         * GameSport
+         * @enum {string}
+         */
+        GameSport: "basketball" | "football" | "soccer" | "ice_hockey" | "volleyball" | "rugby" | "field_hockey";
         /**
          * GameStatus
          * @description Possible statuses for a game.
@@ -4036,6 +4208,46 @@ export interface components {
             /**
              * Failed Leagues
              * @description Leagues that failed to load; their games are missing. Omitted when all loaded.
+             */
+            failed_leagues?: string[] | null;
+        };
+        /**
+         * GamesResponse
+         * @description A flat, sorted list of games.
+         */
+        GamesResponse: {
+            /**
+             * Success
+             * @description Whether the request was successful
+             * @default true
+             */
+            success: boolean;
+            /** Data */
+            data?: components["schemas"]["Game"][] | null;
+            /** Error Message */
+            error_message?: string | null;
+            /**
+             * Request Id
+             * @description Unique request identifier
+             */
+            request_id?: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description Response timestamp in UTC
+             */
+            timestamp?: string;
+            /** Message */
+            message?: string | null;
+            /**
+             * Has More
+             * @description More games matched than `limit` returned
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Failed Leagues
+             * @description Entity ids of leagues that failed to load; their games are missing. Omitted when all loaded.
              */
             failed_leagues?: string[] | null;
         };
@@ -4281,6 +4493,21 @@ export interface components {
             time_tbd?: boolean | null;
             /** @description Current status of the game */
             status: components["schemas"]["GameStatus"];
+            /**
+             * Status Text
+             * @description Source's live status text, e.g. '4th - 00:06' or 'Halftime'; None unless live
+             */
+            status_text?: string | null;
+            /**
+             * Period
+             * @description Current period, quarter or half, e.g. '4th' or 'OT'
+             */
+            period?: string | number | null;
+            /**
+             * Clock
+             * @description Live game clock, e.g. '04:12'
+             */
+            clock?: string | null;
             /** @description Home team details and score */
             home_team: components["schemas"]["TeamScore"];
             /** @description Away team details and score */
@@ -4899,6 +5126,29 @@ export interface components {
             league_entity_id?: string | null;
             /** Season */
             season: number;
+        };
+        /**
+         * LeagueSeason
+         * @description One league's season window.
+         */
+        LeagueSeason: {
+            /**
+             * Id
+             * @description League id (e.g. 'cfl', 'usports', 'acac')
+             */
+            id: string;
+            /**
+             * Start
+             * Format: date
+             * @description First day of the current season, or of the next one when off-season
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             * @description Last day of that season (2 weeks after the final)
+             */
+            end: string;
         };
         /**
          * LedgerTransaction
@@ -5857,6 +6107,32 @@ export interface components {
             success: boolean;
             /** Data */
             data?: components["schemas"]["HoopQueensPlayerEntry"][] | null;
+            /** Error Message */
+            error_message?: string | null;
+            /**
+             * Request Id
+             * @description Unique request identifier
+             */
+            request_id?: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description Response timestamp in UTC
+             */
+            timestamp?: string;
+            /** Message */
+            message?: string | null;
+        };
+        /** StandardResponse[list[LeagueSeason]] */
+        StandardResponse_list_LeagueSeason__: {
+            /**
+             * Success
+             * @description Whether the request was successful
+             * @default true
+             */
+            success: boolean;
+            /** Data */
+            data?: components["schemas"]["LeagueSeason"][] | null;
             /** Error Message */
             error_message?: string | null;
             /**
@@ -7265,6 +7541,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    list_games_api_v1_games_get: {
+        parameters: {
+            query?: {
+                /** @description Only games of this sport */
+                sport?: components["schemas"]["GameSport"] | null;
+                /** @description League entity ids, e.g. `cebl`, `chl_ohl`, `usports_wbb` */
+                league_ids?: string[];
+                /** @description Organization entity ids, e.g. `usports`, `chl`, `ocaa` */
+                organization_ids?: string[];
+                /** @description Team entity ids (`team_entity_id`), e.g. `cebl_calgary`, `usports_wbb_carleton`. A team id under a real league that matches no team returns no games */
+                team_ids?: string[];
+                /** @description `final` includes overtime and shootout finals. Postponed and cancelled games: `all` only */
+                status?: "scheduled" | "live" | "final" | "all";
+                /** @description IANA timezone that the dates are read in, e.g. `America/Vancouver` */
+                timezone?: string;
+                /** @description First day, in `timezone`. Default: today */
+                start_date?: string | null;
+                /** @description Last day (inclusive), in `timezone`. Default: start_date + 14 days */
+                end_date?: string | null;
+                /** @description Most games to return */
+                limit?: number;
+                /** @description By start time: `asc` soonest first, `desc` latest first */
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Every requested league failed to load */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -10225,11 +10565,11 @@ export interface operations {
     get_games_api_v1_chl__league__games_get: {
         parameters: {
             query?: {
-                team_name?: ("brantford-bulldogs" | "peterborough-petes" | "ottawa-67s" | "oshawa-generals" | "kingston-frontenacs" | "london-knights" | "owen-sound-attack" | "kitchener-rangers" | "guelph-storm" | "erie-otters" | "niagara-icedogs" | "north-bay-battalion" | "brampton-steelheads" | "sudbury-wolves" | "barrie-colts" | "flint-firebirds" | "saginaw-spirit" | "windsor-spitfires" | "sault-ste-marie-greyhound" | "sarnia-sting" | "brandon-wheat-kings" | "swift-current-broncos" | "saskatoon-blades" | "regina-pats" | "prince-albert-raiders" | "moose-jaw-warriors" | "everett-silvertips" | "wenatchee-wild" | "tri-city-americans" | "spokane-chiefs" | "seattle-thunderbirds" | "portland-winterhawks" | "penticton-vees" | "victoria-royals" | "vancouver-giants" | "prince-george-cougars" | "kelowna-rockets" | "kamloops-blazers" | "calgary-hitmen" | "edmonton-oil-kings" | "red-deer-rebels" | "medicine-hat-tigers" | "lethbridge-hurricanes" | "rimouski-oceanic" | "chicoutimi-sagueneens" | "baie-comeau" | "quebec-remparts" | "drummondville-voltigeurs" | "shawinigan-cataractes" | "sherbrooke-phoenix" | "victoriaville-tigres" | "rouyn-noranda-huskies" | "blainville-boisbriand-armada" | "val-dor-foreurs" | "gatineau-olympiques" | "moncton-wildcats" | "cape-breton-eagles" | "acadie-bathurst-titan" | "charlottetown-islanders" | "halifax-mooseheads" | "saint-john-sea-dogs") | null;
+                team_name?: ("brantford-bulldogs" | "peterborough-petes" | "ottawa-67s" | "oshawa-generals" | "kingston-frontenacs" | "london-knights" | "owen-sound-attack" | "kitchener-rangers" | "guelph-storm" | "erie-otters" | "niagara-icedogs" | "north-bay-battalion" | "brampton-steelheads" | "sudbury-wolves" | "barrie-colts" | "flint-firebirds" | "saginaw-spirit" | "windsor-spitfires" | "soo-greyhounds" | "sarnia-sting" | "brandon-wheat-kings" | "swift-current-broncos" | "saskatoon-blades" | "regina-pats" | "prince-albert-raiders" | "moose-jaw-warriors" | "everett-silvertips" | "wenatchee-wild" | "tri-city-americans" | "spokane-chiefs" | "seattle-thunderbirds" | "portland-winterhawks" | "penticton-vees" | "victoria-royals" | "vancouver-giants" | "prince-george-cougars" | "kelowna-rockets" | "kamloops-blazers" | "calgary-hitmen" | "edmonton-oil-kings" | "red-deer-rebels" | "medicine-hat-tigers" | "lethbridge-hurricanes" | "rimouski-oceanic" | "chicoutimi-sagueneens" | "baie-comeau-drakkar" | "quebec-remparts" | "drummondville-voltigeurs" | "shawinigan-cataractes" | "sherbrooke-phoenix" | "victoriaville-tigres" | "rouyn-noranda-huskies" | "blainville-boisbriand-armada" | "val-dor-foreurs" | "gatineau-olympiques" | "moncton-wildcats" | "cape-breton-eagles" | "newfoundland-regiment" | "charlottetown-islanders" | "halifax-mooseheads" | "saint-john-sea-dogs") | null;
             };
             header?: never;
             path: {
-                league: "ohl" | "whl" | "qjmhl";
+                league: "ohl" | "whl" | "qmjhl";
             };
             cookie?: never;
         };
@@ -10267,7 +10607,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                league: "ohl" | "whl" | "qjmhl";
+                league: "ohl" | "whl" | "qmjhl";
             };
             cookie?: never;
         };
@@ -10305,8 +10645,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                league: "ohl" | "whl" | "qjmhl";
-                team_name: "brantford-bulldogs" | "peterborough-petes" | "ottawa-67s" | "oshawa-generals" | "kingston-frontenacs" | "london-knights" | "owen-sound-attack" | "kitchener-rangers" | "guelph-storm" | "erie-otters" | "niagara-icedogs" | "north-bay-battalion" | "brampton-steelheads" | "sudbury-wolves" | "barrie-colts" | "flint-firebirds" | "saginaw-spirit" | "windsor-spitfires" | "sault-ste-marie-greyhound" | "sarnia-sting" | "brandon-wheat-kings" | "swift-current-broncos" | "saskatoon-blades" | "regina-pats" | "prince-albert-raiders" | "moose-jaw-warriors" | "everett-silvertips" | "wenatchee-wild" | "tri-city-americans" | "spokane-chiefs" | "seattle-thunderbirds" | "portland-winterhawks" | "penticton-vees" | "victoria-royals" | "vancouver-giants" | "prince-george-cougars" | "kelowna-rockets" | "kamloops-blazers" | "calgary-hitmen" | "edmonton-oil-kings" | "red-deer-rebels" | "medicine-hat-tigers" | "lethbridge-hurricanes" | "rimouski-oceanic" | "chicoutimi-sagueneens" | "baie-comeau" | "quebec-remparts" | "drummondville-voltigeurs" | "shawinigan-cataractes" | "sherbrooke-phoenix" | "victoriaville-tigres" | "rouyn-noranda-huskies" | "blainville-boisbriand-armada" | "val-dor-foreurs" | "gatineau-olympiques" | "moncton-wildcats" | "cape-breton-eagles" | "acadie-bathurst-titan" | "charlottetown-islanders" | "halifax-mooseheads" | "saint-john-sea-dogs";
+                league: "ohl" | "whl" | "qmjhl";
+                team_name: "brantford-bulldogs" | "peterborough-petes" | "ottawa-67s" | "oshawa-generals" | "kingston-frontenacs" | "london-knights" | "owen-sound-attack" | "kitchener-rangers" | "guelph-storm" | "erie-otters" | "niagara-icedogs" | "north-bay-battalion" | "brampton-steelheads" | "sudbury-wolves" | "barrie-colts" | "flint-firebirds" | "saginaw-spirit" | "windsor-spitfires" | "soo-greyhounds" | "sarnia-sting" | "brandon-wheat-kings" | "swift-current-broncos" | "saskatoon-blades" | "regina-pats" | "prince-albert-raiders" | "moose-jaw-warriors" | "everett-silvertips" | "wenatchee-wild" | "tri-city-americans" | "spokane-chiefs" | "seattle-thunderbirds" | "portland-winterhawks" | "penticton-vees" | "victoria-royals" | "vancouver-giants" | "prince-george-cougars" | "kelowna-rockets" | "kamloops-blazers" | "calgary-hitmen" | "edmonton-oil-kings" | "red-deer-rebels" | "medicine-hat-tigers" | "lethbridge-hurricanes" | "rimouski-oceanic" | "chicoutimi-sagueneens" | "baie-comeau-drakkar" | "quebec-remparts" | "drummondville-voltigeurs" | "shawinigan-cataractes" | "sherbrooke-phoenix" | "victoriaville-tigres" | "rouyn-noranda-huskies" | "blainville-boisbriand-armada" | "val-dor-foreurs" | "gatineau-olympiques" | "moncton-wildcats" | "cape-breton-eagles" | "newfoundland-regiment" | "charlottetown-islanders" | "halifax-mooseheads" | "saint-john-sea-dogs";
             };
             cookie?: never;
         };
@@ -10344,8 +10684,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                league: "ohl" | "whl" | "qjmhl";
-                team_name: "brantford-bulldogs" | "peterborough-petes" | "ottawa-67s" | "oshawa-generals" | "kingston-frontenacs" | "london-knights" | "owen-sound-attack" | "kitchener-rangers" | "guelph-storm" | "erie-otters" | "niagara-icedogs" | "north-bay-battalion" | "brampton-steelheads" | "sudbury-wolves" | "barrie-colts" | "flint-firebirds" | "saginaw-spirit" | "windsor-spitfires" | "sault-ste-marie-greyhound" | "sarnia-sting" | "brandon-wheat-kings" | "swift-current-broncos" | "saskatoon-blades" | "regina-pats" | "prince-albert-raiders" | "moose-jaw-warriors" | "everett-silvertips" | "wenatchee-wild" | "tri-city-americans" | "spokane-chiefs" | "seattle-thunderbirds" | "portland-winterhawks" | "penticton-vees" | "victoria-royals" | "vancouver-giants" | "prince-george-cougars" | "kelowna-rockets" | "kamloops-blazers" | "calgary-hitmen" | "edmonton-oil-kings" | "red-deer-rebels" | "medicine-hat-tigers" | "lethbridge-hurricanes" | "rimouski-oceanic" | "chicoutimi-sagueneens" | "baie-comeau" | "quebec-remparts" | "drummondville-voltigeurs" | "shawinigan-cataractes" | "sherbrooke-phoenix" | "victoriaville-tigres" | "rouyn-noranda-huskies" | "blainville-boisbriand-armada" | "val-dor-foreurs" | "gatineau-olympiques" | "moncton-wildcats" | "cape-breton-eagles" | "acadie-bathurst-titan" | "charlottetown-islanders" | "halifax-mooseheads" | "saint-john-sea-dogs";
+                league: "ohl" | "whl" | "qmjhl";
+                team_name: "brantford-bulldogs" | "peterborough-petes" | "ottawa-67s" | "oshawa-generals" | "kingston-frontenacs" | "london-knights" | "owen-sound-attack" | "kitchener-rangers" | "guelph-storm" | "erie-otters" | "niagara-icedogs" | "north-bay-battalion" | "brampton-steelheads" | "sudbury-wolves" | "barrie-colts" | "flint-firebirds" | "saginaw-spirit" | "windsor-spitfires" | "soo-greyhounds" | "sarnia-sting" | "brandon-wheat-kings" | "swift-current-broncos" | "saskatoon-blades" | "regina-pats" | "prince-albert-raiders" | "moose-jaw-warriors" | "everett-silvertips" | "wenatchee-wild" | "tri-city-americans" | "spokane-chiefs" | "seattle-thunderbirds" | "portland-winterhawks" | "penticton-vees" | "victoria-royals" | "vancouver-giants" | "prince-george-cougars" | "kelowna-rockets" | "kamloops-blazers" | "calgary-hitmen" | "edmonton-oil-kings" | "red-deer-rebels" | "medicine-hat-tigers" | "lethbridge-hurricanes" | "rimouski-oceanic" | "chicoutimi-sagueneens" | "baie-comeau-drakkar" | "quebec-remparts" | "drummondville-voltigeurs" | "shawinigan-cataractes" | "sherbrooke-phoenix" | "victoriaville-tigres" | "rouyn-noranda-huskies" | "blainville-boisbriand-armada" | "val-dor-foreurs" | "gatineau-olympiques" | "moncton-wildcats" | "cape-breton-eagles" | "newfoundland-regiment" | "charlottetown-islanders" | "halifax-mooseheads" | "saint-john-sea-dogs";
             };
             cookie?: never;
         };
@@ -10383,7 +10723,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                league: "ohl" | "whl" | "qjmhl";
+                league: "ohl" | "whl" | "qmjhl";
             };
             cookie?: never;
         };
@@ -10419,8 +10759,8 @@ export interface operations {
     get_team_comparison_api_v1_chl_teams_comparison_get: {
         parameters: {
             query: {
-                team1: "brantford-bulldogs" | "peterborough-petes" | "ottawa-67s" | "oshawa-generals" | "kingston-frontenacs" | "london-knights" | "owen-sound-attack" | "kitchener-rangers" | "guelph-storm" | "erie-otters" | "niagara-icedogs" | "north-bay-battalion" | "brampton-steelheads" | "sudbury-wolves" | "barrie-colts" | "flint-firebirds" | "saginaw-spirit" | "windsor-spitfires" | "sault-ste-marie-greyhound" | "sarnia-sting" | "brandon-wheat-kings" | "swift-current-broncos" | "saskatoon-blades" | "regina-pats" | "prince-albert-raiders" | "moose-jaw-warriors" | "everett-silvertips" | "wenatchee-wild" | "tri-city-americans" | "spokane-chiefs" | "seattle-thunderbirds" | "portland-winterhawks" | "penticton-vees" | "victoria-royals" | "vancouver-giants" | "prince-george-cougars" | "kelowna-rockets" | "kamloops-blazers" | "calgary-hitmen" | "edmonton-oil-kings" | "red-deer-rebels" | "medicine-hat-tigers" | "lethbridge-hurricanes" | "rimouski-oceanic" | "chicoutimi-sagueneens" | "baie-comeau" | "quebec-remparts" | "drummondville-voltigeurs" | "shawinigan-cataractes" | "sherbrooke-phoenix" | "victoriaville-tigres" | "rouyn-noranda-huskies" | "blainville-boisbriand-armada" | "val-dor-foreurs" | "gatineau-olympiques" | "moncton-wildcats" | "cape-breton-eagles" | "acadie-bathurst-titan" | "charlottetown-islanders" | "halifax-mooseheads" | "saint-john-sea-dogs";
-                team2: "brantford-bulldogs" | "peterborough-petes" | "ottawa-67s" | "oshawa-generals" | "kingston-frontenacs" | "london-knights" | "owen-sound-attack" | "kitchener-rangers" | "guelph-storm" | "erie-otters" | "niagara-icedogs" | "north-bay-battalion" | "brampton-steelheads" | "sudbury-wolves" | "barrie-colts" | "flint-firebirds" | "saginaw-spirit" | "windsor-spitfires" | "sault-ste-marie-greyhound" | "sarnia-sting" | "brandon-wheat-kings" | "swift-current-broncos" | "saskatoon-blades" | "regina-pats" | "prince-albert-raiders" | "moose-jaw-warriors" | "everett-silvertips" | "wenatchee-wild" | "tri-city-americans" | "spokane-chiefs" | "seattle-thunderbirds" | "portland-winterhawks" | "penticton-vees" | "victoria-royals" | "vancouver-giants" | "prince-george-cougars" | "kelowna-rockets" | "kamloops-blazers" | "calgary-hitmen" | "edmonton-oil-kings" | "red-deer-rebels" | "medicine-hat-tigers" | "lethbridge-hurricanes" | "rimouski-oceanic" | "chicoutimi-sagueneens" | "baie-comeau" | "quebec-remparts" | "drummondville-voltigeurs" | "shawinigan-cataractes" | "sherbrooke-phoenix" | "victoriaville-tigres" | "rouyn-noranda-huskies" | "blainville-boisbriand-armada" | "val-dor-foreurs" | "gatineau-olympiques" | "moncton-wildcats" | "cape-breton-eagles" | "acadie-bathurst-titan" | "charlottetown-islanders" | "halifax-mooseheads" | "saint-john-sea-dogs";
+                team1: "brantford-bulldogs" | "peterborough-petes" | "ottawa-67s" | "oshawa-generals" | "kingston-frontenacs" | "london-knights" | "owen-sound-attack" | "kitchener-rangers" | "guelph-storm" | "erie-otters" | "niagara-icedogs" | "north-bay-battalion" | "brampton-steelheads" | "sudbury-wolves" | "barrie-colts" | "flint-firebirds" | "saginaw-spirit" | "windsor-spitfires" | "soo-greyhounds" | "sarnia-sting" | "brandon-wheat-kings" | "swift-current-broncos" | "saskatoon-blades" | "regina-pats" | "prince-albert-raiders" | "moose-jaw-warriors" | "everett-silvertips" | "wenatchee-wild" | "tri-city-americans" | "spokane-chiefs" | "seattle-thunderbirds" | "portland-winterhawks" | "penticton-vees" | "victoria-royals" | "vancouver-giants" | "prince-george-cougars" | "kelowna-rockets" | "kamloops-blazers" | "calgary-hitmen" | "edmonton-oil-kings" | "red-deer-rebels" | "medicine-hat-tigers" | "lethbridge-hurricanes" | "rimouski-oceanic" | "chicoutimi-sagueneens" | "baie-comeau-drakkar" | "quebec-remparts" | "drummondville-voltigeurs" | "shawinigan-cataractes" | "sherbrooke-phoenix" | "victoriaville-tigres" | "rouyn-noranda-huskies" | "blainville-boisbriand-armada" | "val-dor-foreurs" | "gatineau-olympiques" | "moncton-wildcats" | "cape-breton-eagles" | "newfoundland-regiment" | "charlottetown-islanders" | "halifax-mooseheads" | "saint-john-sea-dogs";
+                team2: "brantford-bulldogs" | "peterborough-petes" | "ottawa-67s" | "oshawa-generals" | "kingston-frontenacs" | "london-knights" | "owen-sound-attack" | "kitchener-rangers" | "guelph-storm" | "erie-otters" | "niagara-icedogs" | "north-bay-battalion" | "brampton-steelheads" | "sudbury-wolves" | "barrie-colts" | "flint-firebirds" | "saginaw-spirit" | "windsor-spitfires" | "soo-greyhounds" | "sarnia-sting" | "brandon-wheat-kings" | "swift-current-broncos" | "saskatoon-blades" | "regina-pats" | "prince-albert-raiders" | "moose-jaw-warriors" | "everett-silvertips" | "wenatchee-wild" | "tri-city-americans" | "spokane-chiefs" | "seattle-thunderbirds" | "portland-winterhawks" | "penticton-vees" | "victoria-royals" | "vancouver-giants" | "prince-george-cougars" | "kelowna-rockets" | "kamloops-blazers" | "calgary-hitmen" | "edmonton-oil-kings" | "red-deer-rebels" | "medicine-hat-tigers" | "lethbridge-hurricanes" | "rimouski-oceanic" | "chicoutimi-sagueneens" | "baie-comeau-drakkar" | "quebec-remparts" | "drummondville-voltigeurs" | "shawinigan-cataractes" | "sherbrooke-phoenix" | "victoriaville-tigres" | "rouyn-noranda-huskies" | "blainville-boisbriand-armada" | "val-dor-foreurs" | "gatineau-olympiques" | "moncton-wildcats" | "cape-breton-eagles" | "newfoundland-regiment" | "charlottetown-islanders" | "halifax-mooseheads" | "saint-john-sea-dogs";
             };
             header?: never;
             path?: never;
@@ -11304,7 +11644,7 @@ export interface operations {
     get_games_api_v1_usports__sport___league__games_get: {
         parameters: {
             query?: {
-                team_name?: ("Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UBC Okanagan" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York") | null;
+                team_name?: ("Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York") | null;
             };
             header?: never;
             path: {
@@ -11441,7 +11781,7 @@ export interface operations {
                 /** @description League identifier (mbb, wbb, mvb, wvb, etc.) */
                 league: components["schemas"]["app__api__v1__usports__constants__League"];
                 /** @description Team name */
-                team_name: "Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UBC Okanagan" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York";
+                team_name: "Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York";
             };
             cookie?: never;
         };
@@ -11486,7 +11826,7 @@ export interface operations {
                 /** @description League identifier (mbb, wbb, mvb, wvb, etc.) */
                 league: components["schemas"]["app__api__v1__usports__constants__League"];
                 /** @description Team name */
-                team_name: "Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UBC Okanagan" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York";
+                team_name: "Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York";
             };
             cookie?: never;
         };
@@ -11523,7 +11863,7 @@ export interface operations {
         parameters: {
             query?: {
                 conference?: string | null;
-                team_name?: ("Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UBC Okanagan" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York") | null;
+                team_name?: ("Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York") | null;
                 season_option?: components["schemas"]["app__api__v1__usports__constants__SeasonOption"];
             };
             header?: never;
@@ -11567,7 +11907,7 @@ export interface operations {
     get_player_statistics_api_v1_usports__sport___league__players_statistics_get: {
         parameters: {
             query: {
-                team_name: "Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UBC Okanagan" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York";
+                team_name: "Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York";
                 season_option?: components["schemas"]["app__api__v1__usports__constants__SeasonOption"];
             };
             header?: never;
@@ -11611,8 +11951,8 @@ export interface operations {
     get_team_comparison_api_v1_usports__sport___league__teams_comparison_get: {
         parameters: {
             query: {
-                team1: "Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UBC Okanagan" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York";
-                team2: "Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UBC Okanagan" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York";
+                team1: "Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York";
+                team2: "Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York";
                 season_option?: components["schemas"]["app__api__v1__usports__constants__SeasonOption"];
             };
             header?: never;
@@ -11663,7 +12003,7 @@ export interface operations {
                 /** @description League identifier (mbb, wbb) */
                 league: components["schemas"]["app__api__v1__usports__constants__League"];
                 /** @description Team name */
-                team_name: "Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UBC Okanagan" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York";
+                team_name: "Acadia" | "Alberta" | "Algoma" | "Bishop's" | "Brandon" | "Brock" | "Calgary" | "Cape Breton" | "Carleton" | "Concordia" | "Dalhousie" | "ETS" | "Guelph" | "Lakehead" | "Laurentian" | "Laurier" | "Laval" | "Lethbridge" | "MacEwan" | "Manitoba" | "McGill" | "McMaster" | "Memorial" | "Moncton" | "Montreal" | "Mount Allison" | "Mount Royal" | "Nipissing" | "Ontario Tech" | "Ottawa" | "Queen's" | "Regina" | "RMC" | "Saint Mary's" | "Saskatchewan" | "Sherbrooke" | "StFX" | "St. Thomas" | "Thompson Rivers" | "Toronto" | "Toronto Metropolitan" | "Trent" | "Trinity Western" | "UBC" | "UBCO" | "UFV" | "UNB" | "UNBC" | "UPEI" | "UQAC" | "UQAM" | "UQTR" | "Victoria" | "Waterloo" | "Western" | "Windsor" | "Winnipeg" | "York";
             };
             cookie?: never;
         };
@@ -12693,6 +13033,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_seasons_api_v1_seasons_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_list_LeagueSeason__"];
                 };
             };
         };

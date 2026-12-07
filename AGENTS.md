@@ -9,9 +9,9 @@
 - **MCP server** (tools) → works in Claude Desktop and any MCP client (stdio or HTTP).
 - **MCP App** (tools + UI) → renders interactive cards in ChatGPT, Claude web, and other MCP-Apps hosts (UI is progressive enhancement; tools always work even where UI is not supported).
 
-**Status (what the code does today)**: 7 tools across all 10 league families (CCAA covers 5 college conferences), dual transport (stdio for local clients, Streamable HTTP with JWT auth for remote), types generated from the live OpenAPI spec. Deploys to Railway (`mcp.northscore.ca`) on every push to `main`. On MCP SDK v2: serves both the 2026-07-28 (stateless) and 2025-era protocols over stdio and HTTP.
+**Status (what the code does today)**: 4 read-only tools (`search_leagues`, `get_games`, `get_standings`, `find_next_game`) over all league families, dual transport (stdio for local clients, Streamable HTTP with JWT auth for remote), types generated from the OpenAPI spec of an API that serves `GET /games`. Every result carries canonical entity ids and northscore.ca links where known. On MCP SDK v2: serves both the 2026-07-28 (stateless) and 2025-era protocols over stdio and HTTP.
 
-**Direction (decided 2026-12, not built yet)**: 4 tools, public with no login, hosted on Vercel. See [Target design](#target-design-in-progress). Until that work lands, the sections below describing 7 tools, JWT auth and Railway are still accurate for the code on `main`.
+**Still to do** (see [Target design](#target-design)): hosting on Vercel without login (#13), rate limiting and caching (#10), MCP Apps UI (#16), WebMCP on the website (northscore-web #251), optional sign-in (#25). Until the Vercel move lands, the HTTP transport still needs a Supabase JWT and the Railway deployment below stays live.
 
 **Before any MCP, MCP Apps or WebMCP work, read the current official docs first.** These move fast and no skills are kept in this repo, because local copies went stale within months. Fetch what the task needs:
 
@@ -28,21 +28,21 @@
 - MCP SDK v2: `@modelcontextprotocol/server` + `/express` + `/node`
   - stdio: `serveStdio(createServer)`; HTTP: `toNodeHandler(createMcpHandler(createServer))`, fresh server per request
   - Tool schemas are `z.object(...)` (raw shapes are deprecated)
-  - Auth: `requireBearerAuth` + a `jose` JWT verifier (`src/auth.ts`)
+  - Auth (HTTP only, until #13): `requireBearerAuth` + a `jose` JWT verifier (`src/auth.ts`)
 - Transports: **stdio** (local) + **Streamable HTTP** (remote/hosted)
 - Zod for runtime validation
 - Types generated from the live OpenAPI spec
 
 ---
 
-## Target design (in progress)
+## Target design
 
 PRD: `northscore/northscore-web` → `docs/prd/NORTHSCORE_MCP.md`. One sports-data source (the Northscore API), several thin interfaces.
 
 **Order of work**
 
-1. API: unified games endpoint with filters (northscore-api #130, #131). The 4 tools depend on it.
-2. Tools: 7 → 4 (#27). Verify locally before anything else.
+1. API: unified games endpoint with filters (northscore-api #130, #131). Built; the tools need an API that serves `GET /games`.
+2. Tools: 7 → 4 (#27). Done.
 3. Hosting: Railway → Vercel (#13), with rate limiting and caching (#10).
 4. UI: MCP Apps cards (#16).
 5. WebMCP in the website repo (northscore-web #251).
@@ -53,17 +53,15 @@ PRD: `northscore/northscore-web` → `docs/prd/NORTHSCORE_MCP.md`. One sports-da
 | Tool | Purpose |
 |---|---|
 | `search_leagues` | Find leagues and teams by name; returns canonical entity IDs, capabilities and the northscore.ca page link. This is how a model gets `team_ids`. |
-| `get_games` | Schedules, live scores and results with filters (sport, leagues, organizations, teams, date range, status, limit). Replaces `get_games_by_date`. No cursor in v1. |
+| `get_games` | Schedules, live scores and results with filters (sport, leagues, organizations, teams, date range, status, limit). No cursor in v1. |
 | `get_standings` | Standings for one league. |
 | `find_next_game` | Next scheduled game for a team. Reuses the `get_games` service. |
 
-Retired: `get_leaderboard`, `get_team_info`, `get_team_stats`, `get_team_roster`.
-
 **Entity IDs and links**: every organization, league and team has one canonical entity ID (for example `usports`, `usports_wbb`, `cebl_calgary`), shared by the API (`team_entity_id`, `league_entity_id` on games and standings) and the Supabase `entities` table (name, aliases, logo, `href` page link). The organization is the ID prefix. Tools take and return these IDs, never free-text names.
 
-- `search_leagues` calls the Supabase `search_entities` function directly with the publishable key. Active entities are publicly readable, so no login is needed.
-- The API returns no page links. The server looks them up in `entities` by ID and adds the northscore.ca link to every result, so UI cards and text answers can send people to the website.
-- Output field names follow the website's app API (`/api/app/v1/scores`: `entity_id`, `href`, `logo_url`, `share_url`, `partial`, `failed_sources`).
+- `search_leagues` calls the Supabase `search_entities` function over PostgREST with the publishable key (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`). Active entities are publicly readable, so no login is needed. Without the two variables search is off and results carry no links; the other tools still work.
+- The API returns no page links. The server looks them up in `entities` by ID (one batched select, cached in memory for 15 minutes) and adds the northscore.ca link to leagues, standings and search results. A league or team with no entity row (for example NPL) gets `href: null`; if the lookup fails the tools answer without links.
+- Output field names follow the website's app API (`/api/app/v1/scores`: `entity_id`, `href`, `logo_url`, `partial`); failed leagues are listed as `failed_leagues`, as in the API.
 
 **Later: `school_ids`**. No school entities exist yet (teams only hold a school name in `metadata.school`). Until they do, a school is covered by `search_leagues` returning all of its team IDs, passed together as `team_ids`. Plan is in northscore-api #130.
 
@@ -73,7 +71,7 @@ Retired: `get_leaderboard`, `get_team_info`, `get_team_stats`, `get_team_roster`
 
 **Hosting**: a framework-less Vercel project. The SDK's `createMcpHandler(createServer)` exposes a web-standard `fetch`, so no Express, Next.js or `mcp-handler` package is needed. stdio stays in this repo for local clients. In-memory caches do not persist between serverless instances; use Vercel's runtime cache.
 
-**Sharing with WebMCP**: the website registers the same 4 tools through `document.modelContext`. Tool names, descriptions and Zod schemas are exported from this repo as a small dependency-free entry (Zod only) that the website installs; no third repo and no monorepo. The website's handlers call its own same-origin route, which holds the API key server-side.
+**Sharing with WebMCP**: the website registers the same 4 tools through `document.modelContext`. Tool names, descriptions and Zod schemas live in `src/contract/` (imports `zod` only, a test enforces it) and are exported as `northscore-mcp/contract`; the website will install it; no third repo and no monorepo. The website's handlers call its own same-origin route, which holds the API key server-side.
 
 ---
 
@@ -90,7 +88,7 @@ OpenAPI:   http://localhost:8080/api/v1/openapi.json
 To curl an endpoint directly while debugging:
 
 ```bash
-curl -s -H "X-API-KEY: $NORTHSCORE_STATS_API_KEY" "http://localhost:8080/api/v1/aggregate/games/pro?start_date=2026-06-09&end_date=2026-06-09" | jq
+curl -s -H "X-API-KEY: $NORTHSCORE_STATS_API_KEY" "http://localhost:8080/api/v1/games?team_ids=cebl_calgary&status=scheduled&limit=1&end_date=2027-06-01" | jq
 curl -s -H "X-API-KEY: $NORTHSCORE_STATS_API_KEY" "http://localhost:8080/api/v1/cebl/standings" | jq
 ```
 
@@ -103,9 +101,10 @@ MCP_ALLOWED_HOSTS=localhost,127.0.0.1   # HTTP only; prod: mcp.northscore.ca,hea
 MCP_TRANSPORT=stdio       # stdio | http (Streamable HTTP)
 HOST=127.0.0.1            # 0.0.0.0 when hosted
 PORT=3002
-NODE_ENV=development
 LOG_LEVEL=info          # debug | info | warn | error
 SUPABASE_JWT_SECRET=your_jwt_secret    # Required for HTTP transport only (stdio doesn't need it). Get from Supabase: Settings → API → JWT Secret
+SUPABASE_URL=https://your-project.supabase.co   # public entity directory (search + page links); set both or neither
+SUPABASE_PUBLISHABLE_KEY=your_publishable_key   # publishable key only, never a service-role key
 ```
 
 **Security**: the API key is server-side only. It must never appear in the public UI bundle. The browser UI calls our MCP server; our server calls the Northscore API.
@@ -117,7 +116,7 @@ SUPABASE_JWT_SECRET=your_jwt_secret    # Required for HTTP transport only (stdio
 npx @modelcontextprotocol/inspector node dist/index.js
 # Streamable HTTP: start the server (pnpm dev:http), then connect the Inspector UI to
 npx @modelcontextprotocol/inspector   # → http://localhost:3002/mcp
-# /mcp requires `Authorization: Bearer <Supabase JWT>` — add it in the Inspector's auth settings
+# /mcp requires `Authorization: Bearer <Supabase JWT>` until #13 — add it in the Inspector's auth settings
 ```
 
 Docs: [Inspector](https://modelcontextprotocol.io/docs/tools/inspector) · [Debugging guide](https://modelcontextprotocol.io/docs/tools/debugging)
@@ -150,62 +149,43 @@ The 4 public tools need no login (see Target design). If a per-user feature is a
 
 `StandardResponse<T>` wrapper on every endpoint: `{ success, data, error_message, message, request_id, timestamp }`. Unwrap `data`; throw on `!success`.
 
-Response shapes vary by league: some return `T[]`, some `{ [key]: T[] }`, some single objects. Normalize to a consistent shape in the service layer (see `src/services/api/normalizers.ts`).
+Response shapes vary by league: some return `T[]`, some `{ [key]: T[] }`, some single objects. Normalize to a consistent shape in the service layer (see `normalizeStandings` in `src/services/standings.ts`).
 
-### League families (10)
+### League families (12)
 
-| Family | Identifier scheme | Notes |
+League ids are canonical entity ids; the part before the first `_` is the organization. The full table is `src/constants/leagues.ts`.
+
+| Family | League ids | Notes |
 |---|---|---|
-| CEBL | `cebl` | basketball |
-| CFL | `cfl` | football |
-| CPL | `cpl` | soccer |
-| HoopQueens | `hoopqueens` | basketball |
-| NSL | `nsl` | women's soccer |
-| MWBA | `mwba` | basketball; uses `/schedule` not `/games` |
-| CHL | `chl_ohl`, `chl_whl`, `chl_qjmhl` | hockey; path `/chl/{league}/...` |
-| U SPORTS | `usports_{mbb,wbb,mvb,wvb,mfb,msoc,wsoc,mhky,whky}` | path `/usports/{sport}/{league}/...` |
-| CCAA | `{ocaa,acac,pacwest,acaa,mcac}_{mbb,wbb,mvb,wvb,msoc,wsoc}` | 5 college conferences (OCAA ON, ACAC AB, PACWEST BC, ACAA Atlantic, MCAC MB); path `/{conference}/{sport}/{league}/...` |
-| PSL | `psl_{...}` | 14 sub-leagues (ppl/apl/bcpl/opl variants × mens/womens); path `/psl/{league}/...` |
+| CEBL, CFL, CPL, HoopQueens, NPL, NSL, MWBA | `cebl`, `cfl`, `cpl`, `hoopqueens`, `npl`, `nsl`, `mwba` | one league each; NPL has no entity row, so no page link |
+| CHL | `chl_ohl`, `chl_whl`, `chl_qmjhl` | hockey |
+| CJHL | `cjhl_{ajhl,cchl,mjhl,nojhl,ojhl,sijhl,sjhl,mhl,lhjaaaq}` | junior hockey |
+| U SPORTS | `usports_{mbb,wbb,mvb,wvb,mfb,msoc,wsoc,mhky,whky}` plus `wrug`, `wfh` (games only) | standings keyed by conference |
+| CCAA | `{ocaa,acac,pacwest,acaa,mcac}_{mbb,wbb,mvb,wvb,msoc,wsoc}`, plus `ccaa_*` nationals (games only) | 5 college conferences |
+| PSL | `psl_{ppl,apl,bcpl,opl-1,opl-2,opl-3,opl-u20}-{mens,womens}` | 14 sub-leagues, hyphenated; only returned when named |
 
-### Aggregate (cross-league, date-range) — for "today / this week / range"
+### Games feed
 
-```
-GET /aggregate/games/pro       ?start_date=&end_date=    # CFL, CPL, CEBL, CHL, HoopQueens, NSL
-GET /aggregate/games/usports   ?start_date=&end_date=
-GET /aggregate/games/ccaa      ?start_date=&end_date=    # all 5 CCAA conferences + nationals
-```
-
-Returns `StandardResponse<{ [league]: GenericGame[] }>`. Dates are `YYYY-MM-DD`.
+All game tools use `GET /games` (one flat list, filters ANDed, values within a filter ORed): `sport`, `league_ids` (max 15), `organization_ids` (max 10), `team_ids` (max 20), `status`, `timezone`, `start_date`/`end_date` (under 366 days, default today + 14 days), `limit` (max 100), `order`. `has_more` and `failed_leagues` sit next to `data`, so the client returns the whole envelope. Standings stay per league (`/{league path}/standings`).
 
 ---
 
-## MCP Tools (7, current code — being replaced by the 4 in Target design)
+## MCP Tools
 
-Per-tool league enums — **do not** use one global league list. Each tool's `league_system` enum includes only families the endpoint actually supports, so unsupported leagues never appear as valid options (deterministic). Where a league legitimately lacks a tool, return a clean, actionable error.
+Definitions (name, title, description, annotations, Zod input and output schemas) live in `src/contract/tools.ts`. `registerTool` in `src/tools/helpers.ts` registers each one with its service function (four lines in `src/server.ts`). Order in `tools/list` is fixed: `search_leagues`, `get_games`, `get_standings`, `find_next_game`.
 
-### Coverage matrix
+| Tool | Input | Output |
+|---|---|---|
+| `search_leagues` | `query`, `kind?`, `sport?`, `limit` (default 10, max 25) | `results[]`: `entity_id`, `name`, `kind`, `sport`, `organization_id`, `league_entity_id`, `href`, `logo_url`, `capabilities {games, standings}` |
+| `get_games` | filters above, `limit` default 20, `order` asc/desc | `games[]` (compact: ids, teams, scores, `state`, start time, venue, broadcasts), `leagues` (name + `href` by id), `count`, `has_more`, `partial`, `failed_leagues`, resolved dates |
+| `get_standings` | `league_id`, `group?` (current season only) | `league`, `tables[]` (one per conference/division) with `rank`, wins, losses, `played`, `points`, `stats`, links |
+| `find_next_game` | `team_id`, `from_date?`, `timezone?` | `game` or null, `searched_until`, `partial`; looks 365 days ahead, skips a game in progress or one that started over 3 hours ago |
 
-| Tool | CEBL | CFL | CPL | HQ | NSL | MWBA | CHL | USPORTS | CCAA | PSL |
-|---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
-| get_games | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| get_games_by_date | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | — |
-| get_standings | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| get_leaderboard | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ | ✅ | — |
-| get_team_info | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| get_team_stats | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | — |
-| get_team_roster | ✅ | ✅ | ✅ | ✅ | — | ✅ | — | ✅ | ✅ | — |
+Scope: current information (this season's schedules, live scores, results and standings), not a historical archive.
 
-### Tool definitions
+Rules: all tools are read-only (`readOnlyHint`, `destructiveHint: false`, `idempotentHint`; `openWorldHint: false`: one fixed dataset), return `structuredContent` validated against the `outputSchema` plus the same JSON, minified, as the text block, and take canonical ids only. Inputs are strict: an argument that does not exist (for example `season`) is rejected, and dates must be from 2000 to 2100. `href` and `logo_url` are always `https://northscore.ca` URLs or null. Failures come back as `isError` results with a message that says how to fix the call (422 lists the bad parameters, 429/503 say when to retry). Results above `CHARACTER_LIMIT` (500,000 characters) are refused, never cut.
 
-1. **get_games_by_date** — cross-league games by date. Inputs: `scope` (`pro`|`usports`|`ccaa`), `preset` (`today`|`this_week`) or `start_date`+`end_date`. Backed by `/aggregate/games/{scope}`.
-2. **get_games** — single-league schedule/scores. Inputs: `league_system` (all families), optional `team_name`.
-3. **get_standings** — all families.
-4. **get_leaderboard** — stat leaders. Enum: CEBL, CFL, CPL, HoopQueens, U SPORTS, CCAA only.
-5. **get_team_info** — record/division/streak. All families.
-6. **get_team_stats** — team statistics. Enum: all except MWBA, PSL.
-7. **get_team_roster** — roster. Enum: all except NSL, CHL, PSL.
-
-**Deliberately excluded** (not deterministic — only a few major leagues): box-score, play-by-play, shots, analytics, team-form, transactions, player-compare. May add later behind their own narrow enums.
+Standings: `src/constants/leagues.ts` holds every league id (80), its sport and standings route. CPL `HOME`/`AWAY` splits are dropped, keyed groups (`OUA`, `EAST`) become titled tables, flat lists split by `division`. The requested league id is stamped on the output, because the API's own id on standings rows is not canonical for CHL, CJHL and PSL. No standings exist for `usports_wrug`, `usports_wfh` and the `ccaa_*` nationals.
 
 ---
 
@@ -213,31 +193,29 @@ Per-tool league enums — **do not** use one global league list. Each tool's `le
 
 ```
 /src
+  /contract    - tool names, descriptions, Zod schemas (imports zod only; shared with the website later)
   /config      - env + validation
-  /constants   - league enums, timeouts, response size limit
+  /constants   - league table (ids, sport, standings route), timeouts, size limit
   /services
-    /api       - client.ts (fetch + StandardResponse unwrap + errors),
-                 endpoints.ts (URL builders + league parsing),
-                 normalizers.ts (dict→array, single-item extraction)
-    *.ts       - one service per domain (games, standings, ...)
-  /tools       - one file per MCP tool (Zod schemas + registration)
-  /types       - interfaces + enums (generated from OpenAPI where possible)
+    /api       - client.ts (fetch, StandardResponse envelope, errors)
+    games.ts, standings.ts, search.ts - one service per tool
+    entities.ts - Supabase entity directory (search, batched lookup, cache)
+  /tools       - helpers.ts: tool registration, results and error messages
+  /types       - API types (generated.ts is generated from OpenAPI)
   /ui          - MCP App UI components (added during UI phase)
 ```
 
-**Service layer**: `endpoints.ts` `parseLeagueSystem` maps every family (simple, CHL, U SPORTS, CCAA, PSL) to its API base path; team names are `encodeURIComponent`-ed in path URLs. Not yet exposed: U SPORTS `wrug`/`wfh` (API has games only, no standings) and `/aggregate/games/psl`.
+The `contract` folder is exported as `northscore-mcp/contract` (package `exports`). Keep SDK, env and Node imports out of it.
 
 ---
 
 ## UI Components (3, for the App phase)
 
-Built on the **open MCP Apps standard** (`@modelcontextprotocol/ext-apps` 2.x, which works with SDK v2): `ui://` resources served via `registerAppResource`, tools linked via `_meta.ui.resourceUri`, UI in a sandboxed iframe talking `ui/*` JSON-RPC over postMessage. ChatGPT implements this same standard — `_meta["openai/outputTemplate"]` is a compatibility alias for older apps. Use `window.openai` extras only behind feature detection. Each card is a single-file bundle (vite + `vite-plugin-singlefile`) and links to the matching northscore.ca page.
+Not built yet. Built on the **open MCP Apps standard** (`@modelcontextprotocol/ext-apps` 2.x, which works with SDK v2): `ui://` resources served via `registerAppResource`, tools linked via `_meta.ui.resourceUri`, UI in a sandboxed iframe talking `ui/*` JSON-RPC over postMessage. ChatGPT implements this same standard — `_meta["openai/outputTemplate"]` is a compatibility alias for older apps. Use `window.openai` extras only behind feature detection. Each card is a single-file bundle (vite + `vite-plugin-singlefile`) and links to the matching northscore.ca page.
 
 1. **Scoreboard** — games from `get_games`. Highest impact. Compact inline cards (league, teams, score/status, date and time, venue, broadcast); "Show more" expands to fullscreen.
 2. **Standings table** — from `get_standings`. Inline scrollable table (Team | W | L | Pts, optional conference/division).
 3. **Schedule** — upcoming games from `get_games`, with date, league and team filters.
-
-The Leaderboard card is retired with its tool.
 
 ---
 
@@ -253,12 +231,12 @@ pnpm type-check
 pnpm lint
 pnpm format
 pnpm test         # unit tests
-pnpm gen:types    # regenerate src/types/generated.ts from the OpenAPI spec
-# Integration smoke test against the local API (manual, not part of pnpm test):
-NORTHSCORE_STATS_API_KEY=<local key> NORTHSCORE_API_BASE_URL=http://localhost:8080/api/v1 pnpm test:integration
+NORTHSCORE_API_BASE_URL=<api url>/api/v1 pnpm gen:types    # regenerate src/types/generated.ts (default http://localhost:8080/api/v1)
+# Integration smoke test against an API that serves GET /games (manual, not part of pnpm test):
+NORTHSCORE_STATS_API_KEY=<local key> NORTHSCORE_API_BASE_URL=<api url>/api/v1 pnpm test:integration
 ```
 
-CI: `.github/workflows/api-types-drift.yml` regenerates types from production weekly and fails on drift. `generated.ts` is in `.prettierignore` so formatting never causes false drift.
+CI: `.github/workflows/api-types-drift.yml` regenerates types from production weekly and fails on drift (it stays red until the API with `GET /games` is deployed to production). `generated.ts` is in `.prettierignore` so formatting never causes false drift.
 
 ---
 
@@ -268,6 +246,6 @@ Moving to Vercel (#13); see Target design. Railway below stays live until the Ve
 
 - **Railway**, same project as the Northscore API. Calls the API over its **public URL** `https://api.northscore.ca/api/v1`.
 - Built from the root `Dockerfile` (Railway auto-detects it). Service settings: `PORT=8080` (domain target port), healthcheck path `/health`, `MCP_ALLOWED_HOSTS=mcp.northscore.ca,healthcheck.railway.app`, region us-east4 (same as the API).
-- Secrets (`NORTHSCORE_STATS_API_KEY`, `SUPABASE_JWT_SECRET`) live only in Railway as sealed variables — never in the repo. `NORTHSCORE_API_BASE_URL` can be omitted (defaults to prod).
+- Secrets (`NORTHSCORE_STATS_API_KEY`, `SUPABASE_JWT_SECRET`) live only in Railway as sealed variables — never in the repo. `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are public values but must be set there too, or search is off. `NORTHSCORE_API_BASE_URL` can be omitted (defaults to prod).
 - Serve over **Streamable HTTP** for remote hosts (ChatGPT/Claude web); keep **stdio** for local clients.
 - UI resources served over HTTPS (public); API key server-side only.

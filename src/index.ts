@@ -9,12 +9,16 @@
 
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { config, validateConfig } from './config/env.js';
+import { errorMessage } from './errors.js';
 import { logger } from './logger.js';
 import { createServer } from './server.js';
 import { startHttpServer } from './http.js';
 
 function main(): void {
   validateConfig();
+  if (!config.supabaseUrl) {
+    logger.warn('SUPABASE_URL is not set: search_leagues is off and results have no page links');
+  }
 
   if (config.transport === 'http') {
     startHttpServer();
@@ -31,6 +35,6 @@ function main(): void {
 try {
   main();
 } catch (error) {
-  logger.error('Server error', { error: error instanceof Error ? error.message : String(error) });
+  logger.error('Server error', { error: errorMessage(error) });
   process.exit(1);
 }
