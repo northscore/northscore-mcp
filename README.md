@@ -75,7 +75,6 @@ Project context, tool definitions, and architecture live in [AGENTS.md](./AGENTS
 
 ```bash
 pnpm dev          # Run with hot reload (stdio)
-pnpm dev:http     # Run with hot reload (Streamable HTTP on :3002)
 pnpm build        # Compile TypeScript
 pnpm start        # Run compiled version
 pnpm type-check   # Type checking
@@ -85,22 +84,15 @@ pnpm test         # Run tests (Vitest)
 pnpm gen:types    # Regenerate API types from the OpenAPI spec
 ```
 
-### Docker
+### Hosting (Vercel)
 
-The root `Dockerfile` builds the hosted image (Streamable HTTP on port 8080). Railway detects it automatically and uses it for deploys.
+The hosted server is a framework-less Vercel project: `api/mcp.ts` serves `POST /mcp` and `api/health.ts` serves `GET /health`, both through `src/handler.ts`. It is public and needs no login. Pushes to `main` deploy to production.
 
-```bash
-docker build -t northscore-mcp .
-docker compose -f docker-compose.local.yml up   # runs against the local API container
-```
-
-Requires: `.env` file with `NORTHSCORE_STATS_API_KEY`, `SUPABASE_JWT_SECRET`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. The API rejects unknown `Host` headers, so the API container must allow `northscore-api`: set `ALLOWED_HOSTS=localhost,127.0.0.1,northscore-api` in the API's `.env.local` (it replaces the defaults, so keep localhost).
+Set `NORTHSCORE_STATS_API_KEY`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the Vercel project. To run the hosted handler locally: `pnpm dlx vercel dev`.
 
 ### Claude Desktop (stdio)
 
 Run `pnpm build`, then point Claude Desktop at `dist/index.js`:
-
-The API must serve `GET /games` (not yet in production; point `NORTHSCORE_API_BASE_URL` at a build that has it).
 
 ```json
 "northscore": {
@@ -115,7 +107,6 @@ The API must serve `GET /games` (not yet in production; point `NORTHSCORE_API_BA
 }
 ```
 
-`SUPABASE_JWT_SECRET` is only needed for the HTTP transport.
 
 ### Debugging with MCP Inspector
 

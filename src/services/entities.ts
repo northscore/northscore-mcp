@@ -7,6 +7,7 @@
  * return nothing and the tools still answer, with `href: null`.
  */
 
+import { cached } from '../cache.js';
 import { config } from '../config/env.js';
 import { SITE_URL } from '../constants/index.js';
 import { ENTITY_ID_PATTERN, ENTITY_KINDS, type EntityKind, type Sport } from '../contract/index.js';
@@ -40,6 +41,8 @@ const entityRowsSchema = z.array(
 const searchRowsSchema = z.array(z.object({ ...rowFields, kind: z.string(), rank: z.number() }));
 
 const REQUEST_TIMEOUT_MS = 3_000;
+/** Names and links change rarely, so a search answer is reused for longer than scores. */
+const SEARCH_CACHE_SECONDS = 300;
 const CACHE_TTL_MS = 15 * 60_000;
 const LOOKUP_CHUNK_SIZE = 100;
 /** Callers can send any well-formed id, so the cache is emptied before it grows without bound. */
@@ -183,17 +186,19 @@ export async function searchEntities({
 }: SearchQuery): Promise<EntityInfo[]> {
   const sports = sport ? directorySports(sport) : [null];
   const batches = await Promise.all(
-    sports.map((filterSport) =>
-      request('rpc/search_entities', searchRowsSchema, {
-        method: 'POST',
-        body: JSON.stringify({
-          search_query: query,
-          filter_kind: kind ?? null,
-          filter_sport: filterSport,
-          limit_count: limit,
-        }),
-      }),
-    ),
+    sports.map((filterSport) => {
+      const body = JSON.stringify({
+        search_query: query,
+        filter_kind: kind ?? null,
+        filter_sport: filterSport,
+        limit_count: limit,
+      });
+      return cached(
+        `search:${body}`,
+        () => request('rpc/search_entities', searchRowsSchema, { method: 'POST', body }),
+        { ttlSeconds: SEARCH_CACHE_SECONDS },
+      );
+    }),
   );
 
   // One row per id (a sport and its alias can both match), best rank first

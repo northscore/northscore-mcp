@@ -1,5 +1,6 @@
+import { cached } from '../../cache.js';
 import { config } from '../../config/env.js';
-import { API_TIMEOUT_MS } from '../../constants/index.js';
+import { API_CACHE_SECONDS, API_TIMEOUT_MS } from '../../constants/index.js';
 import { errorMessage } from '../../errors.js';
 import { logger } from '../../logger.js';
 import type { ApiEnvelope } from '../../types/api.js';
@@ -77,13 +78,24 @@ async function toApiError(response: Response): Promise<NorthscoreApiClientError>
 /**
  * GET an API endpoint and return the full `StandardResponse` body, so callers
  * can read fields next to `data` (`has_more`, `failed_leagues`).
+ *
+ * Answers are reused for a short time, keyed by the upstream request, so many
+ * callers asking for the same thing cost one API call. A partial games list
+ * (some leagues failed) is not kept: the next call should try again.
  */
-export async function fetchEnvelope<T>(
+export function fetchEnvelope<T>(
   endpoint: string,
   params: QueryParams = {},
   timeoutMs: number = API_TIMEOUT_MS,
 ): Promise<ApiEnvelope<T> & { data: T }> {
   const path = `${endpoint}${buildQuery(params)}`;
+  return cached(`api:${path}`, () => request<T>(path, timeoutMs), {
+    ttlSeconds: API_CACHE_SECONDS,
+    shouldCache: (body) => !body.failed_leagues?.length,
+  });
+}
+
+async function request<T>(path: string, timeoutMs: number): Promise<ApiEnvelope<T> & { data: T }> {
   const startedAt = Date.now();
 
   try {
