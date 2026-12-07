@@ -127,3 +127,7 @@ npx @modelcontextprotocol/inspector node dist/index.js
 
 - [Model Context Protocol SDK](https://github.com/modelcontextprotocol/typescript-sdk)
 - [OpenAI Apps SDK](https://developers.openai.com/apps-sdk)
+
+## License
+
+Copyright © 2026 Northscore. All rights reserved. The source is public to read; see [LICENSE](LICENSE).
