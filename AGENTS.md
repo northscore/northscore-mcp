@@ -71,7 +71,7 @@ PRD: `northscore/northscore-web` → `docs/prd/NORTHSCORE_MCP.md`. One sports-da
 
 **Hosting**: a framework-less Vercel project. `api/mcp.ts` and `api/health.ts` export `{ fetch }` and call `src/handler.ts`; `vercel.json` rewrites `/mcp` and `/health` to them. stdio stays in this repo for local clients.
 
-**Caching** (`src/cache.ts`): upstream reads go through `cached(key, load, { ttlSeconds })`, which uses Vercel's runtime cache (`getCache` from `@vercel/functions`, shared across function instances in a region; in memory under stdio and tests). API answers are kept 30 seconds, keyed by the upstream request; a partial games list is never kept. Search answers are kept 5 minutes. Identical calls made at the same time share one request. Entity lookups also have a 15-minute in-memory cache per instance.
+**Caching** (`src/cache.ts`): upstream reads go through `cached(key, load, { ttlSeconds })`, which uses Vercel's runtime cache (`getCache` from `@vercel/functions`, shared across function instances in a region; in memory under stdio and tests). Games are kept 30 seconds (live scores must be current), standings and search answers 5 minutes, all keyed by the upstream request; a partial games list is never kept. Identical calls made at the same time share one request. Entity lookups also have a 15-minute in-memory cache per instance.
 
 **Sharing with WebMCP**: the website registers the same 4 tools through `document.modelContext`. Tool names, descriptions and Zod schemas live in `src/contract/` (imports `zod` only, a test enforces it) and are exported as `northscore-mcp/contract`; the website will install it; no third repo and no monorepo. The website's handlers call its own same-origin route, which holds the API key server-side.
 

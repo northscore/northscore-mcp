@@ -42,7 +42,11 @@ const leagueIds = [...LEAGUES.keys()];
 for (let i = 0; i < leagueIds.length; i += 15) {
   const batch = leagueIds.slice(i, i + 15);
   await check(`games accepts ${batch[0]}..${batch.at(-1)}`, async () => {
-    const { data } = await fetchEnvelope<unknown[]>('/games', { league_ids: batch, limit: 1 });
+    const { data } = await fetchEnvelope<unknown[]>(
+      '/games',
+      { league_ids: batch, limit: 1 },
+      { cacheSeconds: 30 },
+    );
     return `${data.length} game`;
   });
 }

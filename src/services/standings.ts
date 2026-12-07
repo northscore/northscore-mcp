@@ -3,6 +3,7 @@
  */
 
 import type { GetStandingsInput, GetStandingsOutput, StandingsRow } from '../contract/index.js';
+import { STANDINGS_CACHE_SECONDS } from '../constants/index.js';
 import { LEAGUES, leaguesOfOrganization, organizationOf } from '../constants/leagues.js';
 import { ToolError } from '../errors.js';
 import type { GenericStandings, StandingsData } from '../types/index.js';
@@ -111,7 +112,11 @@ export async function getStandings({
   group,
 }: GetStandingsInput): Promise<GetStandingsOutput> {
   const { sport, path } = resolveLeague(league_id);
-  const { data } = await fetchEnvelope<StandingsData>(path);
+  const { data } = await fetchEnvelope<StandingsData>(
+    path,
+    {},
+    { cacheSeconds: STANDINGS_CACHE_SECONDS },
+  );
   const tables = selectGroup(normalizeStandings(data), group);
 
   const entities = await lookupEntities([

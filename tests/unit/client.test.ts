@@ -4,15 +4,21 @@ import { apiError, envelope, json, mockFetch } from '../support/fixtures.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
+const CACHE = { cacheSeconds: 30 };
+
 describe('fetchEnvelope', () => {
   it('sends the API key header, repeats array params and skips unset ones', async () => {
     const fetchMock = mockFetch({ api: () => json(envelope([1], { has_more: true })) });
-    const body = await fetchEnvelope<number[]>('/games', {
-      team_ids: ['a_b', 'c_d'],
-      league_ids: [],
-      limit: 5,
-      sport: undefined,
-    });
+    const body = await fetchEnvelope<number[]>(
+      '/games',
+      {
+        team_ids: ['a_b', 'c_d'],
+        league_ids: [],
+        limit: 5,
+        sport: undefined,
+      },
+      CACHE,
+    );
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(String(url)).toBe('https://api.test/api/v1/games?team_ids=a_b&team_ids=c_d&limit=5');
@@ -22,7 +28,7 @@ describe('fetchEnvelope', () => {
 
   it('keeps the fields next to data', async () => {
     mockFetch({ api: () => json(envelope([], { failed_leagues: ['cebl'] })) });
-    expect((await fetchEnvelope('/games')).failed_leagues).toEqual(['cebl']);
+    expect((await fetchEnvelope('/games', {}, CACHE)).failed_leagues).toEqual(['cebl']);
   });
 
   it('maps an API error body and Retry-After', async () => {
@@ -33,7 +39,7 @@ describe('fetchEnvelope', () => {
           headers: { 'retry-after': '7' },
         }),
     });
-    await expect(fetchEnvelope('/games')).rejects.toMatchObject({
+    await expect(fetchEnvelope('/games', {}, CACHE)).rejects.toMatchObject({
       statusCode: 429,
       type: 'RATE_LIMIT',
       message: 'Too many',
@@ -43,7 +49,7 @@ describe('fetchEnvelope', () => {
 
   it('handles non-JSON error bodies', async () => {
     mockFetch({ api: () => new Response('<html>', { status: 502, statusText: 'Bad Gateway' }) });
-    await expect(fetchEnvelope('/games')).rejects.toMatchObject({
+    await expect(fetchEnvelope('/games', {}, CACHE)).rejects.toMatchObject({
       statusCode: 502,
       type: 'SERVER_ERROR',
     });
@@ -51,15 +57,19 @@ describe('fetchEnvelope', () => {
 
   it('rejects a success response without data', async () => {
     mockFetch({ api: () => json({ success: true, data: null }) });
-    await expect(fetchEnvelope('/games')).rejects.toBeInstanceOf(NorthscoreApiClientError);
+    await expect(fetchEnvelope('/games', {}, CACHE)).rejects.toBeInstanceOf(
+      NorthscoreApiClientError,
+    );
   });
 
   it('reports network failures and timeouts', async () => {
     mockFetch({ api: () => Promise.reject(new TypeError('fetch failed')) });
-    await expect(fetchEnvelope('/games')).rejects.toMatchObject({ type: 'NETWORK_ERROR' });
+    await expect(fetchEnvelope('/games', {}, CACHE)).rejects.toMatchObject({
+      type: 'NETWORK_ERROR',
+    });
 
     mockFetch({ api: () => Promise.reject(new DOMException('timed out', 'TimeoutError')) });
-    await expect(fetchEnvelope('/games')).rejects.toMatchObject({
+    await expect(fetchEnvelope('/games', {}, CACHE)).rejects.toMatchObject({
       type: 'TIMEOUT',
       statusCode: 408,
     });
