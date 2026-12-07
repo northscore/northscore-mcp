@@ -53,13 +53,21 @@ PRD: `northscore/northscore-web` → `docs/prd/NORTHSCORE_MCP.md`. One sports-da
 | Tool | Purpose |
 |---|---|
 | `search_leagues` | Find leagues and teams by name; returns canonical entity IDs, capabilities and the northscore.ca page link. This is how a model gets `team_ids`. |
-| `get_games` | Schedules, live scores and results with filters (sport, leagues, teams, date range, status, limit). Replaces `get_games_by_date`. School and organization filters wait on an API registry; no cursor in v1. |
+| `get_games` | Schedules, live scores and results with filters (sport, leagues, organizations, teams, date range, status, limit). Replaces `get_games_by_date`. No cursor in v1. |
 | `get_standings` | Standings for one league. |
 | `find_next_game` | Next scheduled game for a team. Reuses the `get_games` service. |
 
 Retired: `get_leaderboard`, `get_team_info`, `get_team_stats`, `get_team_roster`.
 
-**Entity IDs and links**: every team and league has one canonical entity ID (for example `cebl_calgary`), shared by the API (`team_entity_id`, `league_entity_id` on games and standings) and the Supabase `entities` table (name, aliases, logo, `href` page link). Tools take and return these IDs, never free-text names. Results include the northscore.ca link so UI cards and text answers can send people to the website.
+**Entity IDs and links**: every organization, league and team has one canonical entity ID (for example `usports`, `usports_wbb`, `cebl_calgary`), shared by the API (`team_entity_id`, `league_entity_id` on games and standings) and the Supabase `entities` table (name, aliases, logo, `href` page link). The organization is the ID prefix. Tools take and return these IDs, never free-text names.
+
+- `search_leagues` calls the Supabase `search_entities` function directly with the publishable key. Active entities are publicly readable, so no login is needed.
+- The API returns no page links. The server looks them up in `entities` by ID and adds the northscore.ca link to every result, so UI cards and text answers can send people to the website.
+- Output field names follow the website's app API (`/api/app/v1/scores`: `entity_id`, `href`, `logo_url`, `share_url`, `partial`, `failed_sources`).
+
+**Later: `school_ids`**. No school entities exist yet (teams only hold a school name in `metadata.school`). Until they do, a school is covered by `search_leagues` returning all of its team IDs, passed together as `team_ids`. Plan is in northscore-api #130.
+
+**Secrets**: this server is the proxy. `NORTHSCORE_STATS_API_KEY` stays in the server environment and never reaches a client.
 
 **Access**: public, no login. The data is public and read-only. Protection is rate limiting at the Vercel firewall, a short cache in the server, and tight input limits (#10). Do not add bot challenges on `/mcp`: every MCP client is a bot. Sign-in with the existing Supabase project stays possible later (#25).
 
