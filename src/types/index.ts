@@ -8,22 +8,8 @@
 
 import type { components } from './generated.js';
 
-// Domain types (generated from OpenAPI)
-export type GenericGame = components['schemas']['GenericGame'];
+export type ApiGame = components['schemas']['Game'];
 export type GenericStandings = components['schemas']['GenericStandings'];
-export type GenericTeamInfo = components['schemas']['GenericTeamInfo'];
-export type GenericTeamStat = components['schemas']['GenericTeamStat'];
-export type GenericTeamRoster = components['schemas']['GenericTeamRoster'];
-export type GenericPlayerLeaderboard = components['schemas']['GenericPlayerLeaderboard'];
 
-/** Aggregate games response: league id → games */
-export type AggregateGames = Record<string, GenericGame[]>;
-
-// League system types
-export type {
-  LeagueSystem,
-  LeaderboardLeague,
-  TeamStatsLeague,
-  TeamRosterLeague,
-  AggregateScope,
-} from '../constants/leagues.js';
+/** Standings payload: one flat list, or lists keyed by group (`OUA`, `TOTAL`, `EAST`). */
+export type StandingsData = GenericStandings[] | Record<string, GenericStandings[]>;

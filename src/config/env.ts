@@ -27,6 +27,9 @@ interface Config {
   allowedHosts: string[] | undefined;
   /** Required for HTTP transport only — stdio clients are local and unauthenticated */
   supabaseJwtSecret: string;
+  /** Public entity directory (search + page links). Both unset = search off, no links. */
+  supabaseUrl: string | undefined;
+  supabasePublishableKey: string | undefined;
 }
 
 function getEnvVar(key: string, defaultValue?: string): string {
@@ -35,6 +38,10 @@ function getEnvVar(key: string, defaultValue?: string): string {
     throw new Error(`Environment variable ${key} is required but not set`);
   }
   return value ?? defaultValue!;
+}
+
+function getOptionalEnvVar(key: string): string | undefined {
+  return process.env[key]?.trim() || undefined;
 }
 
 function getTransport(): TransportMode {
@@ -74,6 +81,8 @@ export const config: Config = {
   logLevel: getLogLevel(),
   allowedHosts: getAllowedHosts(),
   supabaseJwtSecret: getEnvVar('SUPABASE_JWT_SECRET', ''),
+  supabaseUrl: getOptionalEnvVar('SUPABASE_URL')?.replace(/\/$/, ''),
+  supabasePublishableKey: getOptionalEnvVar('SUPABASE_PUBLISHABLE_KEY'),
 };
 
 /**
@@ -86,5 +95,11 @@ export function validateConfig(): void {
   }
   if (config.transport === 'http' && !config.supabaseJwtSecret) {
     throw new Error('SUPABASE_JWT_SECRET is required when MCP_TRANSPORT=http');
+  }
+  if (Boolean(config.supabaseUrl) !== Boolean(config.supabasePublishableKey)) {
+    throw new Error('SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be set together');
+  }
+  if (config.supabaseUrl && !URL.canParse(config.supabaseUrl)) {
+    throw new Error('SUPABASE_URL must be a valid URL');
   }
 }

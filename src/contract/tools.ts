@@ -1,0 +1,78 @@
+import {
+  findNextGameInput,
+  getGamesInput,
+  getStandingsInput,
+  searchLeaguesInput,
+} from './inputs.js';
+import {
+  findNextGameOutput,
+  getGamesOutput,
+  getStandingsOutput,
+  searchLeaguesOutput,
+} from './outputs.js';
+
+/** Every tool is a read-only lookup; `openWorldHint` marks live third-party data. */
+const annotations = (title: string, openWorldHint: boolean) =>
+  ({
+    title,
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint,
+  }) as const;
+
+export const searchLeagues = {
+  name: 'search_leagues',
+  title: 'Search Leagues and Teams',
+  description:
+    'Find Canadian leagues, organizations and teams by name and get their canonical entity ids ' +
+    '(e.g. "usports_wbb_carleton"), sport, northscore.ca page link and what each supports. ' +
+    'The ids are what get_games, get_standings and find_next_game accept. ' +
+    'Covers CEBL, CFL, CPL, HoopQueens, NSL, MWBA, NPL, CHL, CJHL, PSL, U SPORTS and CCAA colleges.',
+  annotations: annotations('Search Leagues and Teams', false),
+  inputSchema: searchLeaguesInput,
+  outputSchema: searchLeaguesOutput,
+} as const;
+
+export const getGames = {
+  name: 'get_games',
+  title: 'Get Games',
+  description:
+    'Schedules, live scores and results as one list sorted by start time. Filter by sport, ' +
+    'league_ids, organization_ids, team_ids (all from search_leagues), status and date range; ' +
+    'different filters combine with AND, values within one filter with OR. With no dates it ' +
+    'returns today and the next 14 days, so pass a past start_date (and order "desc") for ' +
+    'results. With no league, organization or team filter it covers every league except PSL. ' +
+    '"partial" with "failed_leagues" means some leagues failed to load; "has_more" means more ' +
+    'games matched than "limit". Dates are whole days in "timezone".',
+  annotations: annotations('Get Games', true),
+  inputSchema: getGamesInput,
+  outputSchema: getGamesOutput,
+} as const;
+
+export const getStandings = {
+  name: 'get_standings',
+  title: 'Get Standings',
+  description:
+    'Standings table(s) for one league, one table per conference or division where the league ' +
+    'has them. Takes a league id from search_leagues (capabilities.standings must be true). ' +
+    'Rows have rank, wins, losses, played, points and league-specific stats.',
+  annotations: annotations('Get Standings', true),
+  inputSchema: getStandingsInput,
+  outputSchema: getStandingsOutput,
+} as const;
+
+export const findNextGame = {
+  name: 'find_next_game',
+  title: 'Find Next Game',
+  description:
+    'The next scheduled game for one team, searching up to 365 days ahead. Takes a team id from ' +
+    'search_leagues. A game that is in progress right now is not returned (use get_games with ' +
+    'status "live"). Returns game null when none is scheduled in the window.',
+  annotations: annotations('Find Next Game', true),
+  inputSchema: findNextGameInput,
+  outputSchema: findNextGameOutput,
+} as const;
+
+/** Registration order = `tools/list` order. */
+export const TOOLS = [searchLeagues, getGames, getStandings, findNextGame] as const;

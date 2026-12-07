@@ -1,109 +1,41 @@
 /**
- * Response normalizers for the Northscore API.
- * Response shapes vary by league (arrays vs keyed dicts) — normalize to
- * consistent shapes for the tool layer.
+ * Normalizers for Northscore API responses.
  */
 
-import type {
-  AggregateGames,
-  GenericGame,
-  GenericPlayerLeaderboard,
-  GenericStandings,
-  GenericTeamStat,
-} from '../../types/index.js';
+import type { GenericStandings, StandingsData } from '../../types/index.js';
 
-/**
- * Standings: some leagues return arrays, some return dicts keyed by
- * division/conference — flatten to a single array.
- */
-export function normalizeStandings(
-  data: GenericStandings[] | Record<string, GenericStandings[]>,
-): GenericStandings[] {
-  if (Array.isArray(data)) {
-    return data;
-  }
+export interface StandingsTable {
+  /** Conference, division or group; null when the league has a single table */
+  title: string | null;
+  rows: GenericStandings[];
+}
 
-  const standings: GenericStandings[] = [];
-  for (const group of Object.values(data)) {
-    if (Array.isArray(group)) {
-      standings.push(...group);
-    }
+/** Keys that hold the full table; HOME/AWAY repeat the same teams as splits. */
+const OVERALL_KEYS = ['OVERALL', 'TOTAL'];
+const SPLIT_KEYS = ['HOME', 'AWAY'];
+
+function groupBy(rows: GenericStandings[], key: (row: GenericStandings) => string | null) {
+  const tables = new Map<string | null, GenericStandings[]>();
+  for (const row of rows) {
+    const title = key(row);
+    tables.set(title, [...(tables.get(title) ?? []), row]);
   }
-  return standings;
+  return [...tables].map(([title, group]): StandingsTable => ({ title, rows: group }));
 }
 
 /**
- * Leaderboard: API returns a dict keyed by stat name (sometimes nested one
- * level, e.g. category → stat). Flatten, optionally filtering to one stat.
+ * Turn any standings payload into titled tables.
+ * - A keyed object with an OVERALL/TOTAL key is one table (HOME/AWAY dropped).
+ * - Any other keyed object is one table per key (conference or division).
+ * - A flat list is split by `division` when rows carry one.
  */
-export function normalizeLeaderboard(
-  data:
-    | Record<string, GenericPlayerLeaderboard[]>
-    | Record<string, Record<string, GenericPlayerLeaderboard[]>>,
-  statType?: string,
-): GenericPlayerLeaderboard[] {
-  const flatData: Record<string, GenericPlayerLeaderboard[]> = {};
-  for (const [key, value] of Object.entries(data)) {
-    if (Array.isArray(value)) {
-      flatData[key] = value;
-    } else if (typeof value === 'object' && value !== null) {
-      const nested = value as Record<string, GenericPlayerLeaderboard[]>;
-      for (const [nestedKey, nestedValue] of Object.entries(nested)) {
-        if (Array.isArray(nestedValue)) {
-          flatData[`${key}_${nestedKey}`] = nestedValue;
-        }
-      }
-    }
-  }
+export function normalizeStandings(data: StandingsData): StandingsTable[] {
+  if (Array.isArray(data)) return groupBy(data, (row) => row.division ?? null);
 
-  if (statType) {
-    const match = Object.keys(flatData).find((key) =>
-      key.toLowerCase().includes(statType.toLowerCase()),
-    );
-    if (match) {
-      return flatData[match] ?? [];
-    }
-  }
+  const overall = OVERALL_KEYS.find((key) => data[key]);
+  if (overall) return [{ title: null, rows: data[overall] ?? [] }];
 
-  const leaders: GenericPlayerLeaderboard[] = [];
-  for (const statLeaders of Object.values(flatData)) {
-    leaders.push(...statLeaders);
-  }
-  return leaders;
-}
-
-/**
- * Team stats: when team_name is provided the API returns a single-item list —
- * extract the item.
- */
-export function normalizeTeamStats(
-  data: GenericTeamStat[] | GenericTeamStat,
-  teamName?: string,
-): GenericTeamStat | GenericTeamStat[] {
-  if (teamName && Array.isArray(data) && data.length > 0) {
-    return data[0]!;
-  }
-  return data;
-}
-
-/**
- * Aggregate games: flatten { league: games[] } to a single array, retaining
- * each game's league_id, plus per-league counts for context.
- */
-export function normalizeAggregateGames(data: AggregateGames): {
-  games: GenericGame[];
-  leagueCounts: Record<string, number>;
-} {
-  const games: GenericGame[] = [];
-  const leagueCounts: Record<string, number> = {};
-
-  for (const [league, leagueGames] of Object.entries(data)) {
-    if (Array.isArray(leagueGames)) {
-      leagueCounts[league] = leagueGames.length;
-      games.push(...leagueGames);
-    }
-  }
-
-  games.sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
-  return { games, leagueCounts };
+  return Object.entries(data)
+    .filter(([key]) => !SPLIT_KEYS.includes(key))
+    .map(([title, rows]) => ({ title, rows }));
 }

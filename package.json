@@ -4,6 +4,12 @@
   "description": "MCP server for Canadian sports statistics via the Northscore API",
   "type": "module",
   "main": "dist/index.js",
+  "exports": {
+    "./contract": {
+      "types": "./dist/contract/index.d.ts",
+      "import": "./dist/contract/index.js"
+    }
+  },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "dev": "tsx watch src/index.ts",
@@ -42,6 +48,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/client": "^2.4.0",
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.5",
     "@vitest/ui": "^5.0.3",

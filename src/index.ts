@@ -25,6 +25,9 @@ function main(): void {
   serveStdio(createServer, {
     onerror: (error) => logger.error('stdio error', { error: error.message }),
   });
+  if (!config.supabaseUrl) {
+    logger.warn('SUPABASE_URL is not set: search_leagues is off and results have no page links');
+  }
   logger.info('northscore-mcp running on stdio', { apiBaseUrl: config.apiBaseUrl });
 }
 
