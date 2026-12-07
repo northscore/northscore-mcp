@@ -7,9 +7,46 @@ import { LEAGUES, leaguesOfOrganization, organizationOf } from '../constants/lea
 import { ToolError } from '../errors.js';
 import type { GenericStandings, StandingsData } from '../types/index.js';
 import { fetchEnvelope } from './api/client.js';
-import { normalizeStandings, type StandingsTable } from './api/normalizers.js';
 import { lookupEntities, type EntityInfo } from './entities.js';
 import { isoNow } from './time.js';
+
+interface StandingsTable {
+  /** Conference, division or group; null when the league has a single table */
+  title: string | null;
+  rows: GenericStandings[];
+}
+
+/** Keys that hold the full table; HOME/AWAY repeat the same teams as splits. */
+const OVERALL_KEYS = ['OVERALL', 'TOTAL'];
+const SPLIT_KEYS = ['HOME', 'AWAY'];
+
+function groupBy(rows: GenericStandings[], key: (row: GenericStandings) => string | null) {
+  const tables = new Map<string | null, GenericStandings[]>();
+  for (const row of rows) {
+    const title = key(row);
+    const group = tables.get(title);
+    if (group) group.push(row);
+    else tables.set(title, [row]);
+  }
+  return [...tables].map(([title, group]): StandingsTable => ({ title, rows: group }));
+}
+
+/**
+ * Turn any standings payload into titled tables.
+ * - A keyed object with an OVERALL/TOTAL key is one table (HOME/AWAY dropped).
+ * - Any other keyed object is one table per key (conference or division).
+ * - A flat list is split by `division` when rows carry one.
+ */
+export function normalizeStandings(data: StandingsData): StandingsTable[] {
+  if (Array.isArray(data)) return groupBy(data, (row) => row.division ?? null);
+
+  const overall = OVERALL_KEYS.find((key) => data[key]);
+  if (overall) return [{ title: null, rows: data[overall] ?? [] }];
+
+  return Object.entries(data)
+    .filter(([key]) => !SPLIT_KEYS.includes(key))
+    .map(([title, rows]) => ({ title, rows }));
+}
 
 const PLAYED_KEYS = ['played', 'games_played', 'matches_played'];
 
@@ -54,12 +91,12 @@ export function selectGroup(tables: StandingsTable[], group: string | undefined)
   );
 }
 
-function resolveLeague(leagueId: string) {
+function resolveLeague(leagueId: string): { sport: string; path: string } {
   const league = LEAGUES.get(leagueId);
-  if (league?.standings) return { ...league, standings: league.standings };
+  if (league?.standingsPath) return { sport: league.sport, path: league.standingsPath };
 
   const sameOrganization = leaguesOfOrganization(organizationOf(leagueId))
-    .filter((candidate) => candidate.standings)
+    .filter((candidate) => candidate.standingsPath)
     .map((candidate) => candidate.id);
   const reason = league ? `${leagueId} has no standings` : `Unknown league id "${leagueId}"`;
   const hint =
@@ -71,19 +108,10 @@ function resolveLeague(leagueId: string) {
 
 export async function getStandings({
   league_id,
-  season,
   group,
 }: GetStandingsInput): Promise<GetStandingsOutput> {
-  const league = resolveLeague(league_id);
-  const { path, seasonParam } = league.standings;
-  if (season !== undefined && !seasonParam) {
-    throw new ToolError(`${league_id} has no season option; only the current season is available.`);
-  }
-
-  const { data } = await fetchEnvelope<StandingsData>(
-    path,
-    seasonParam && season !== undefined ? { [seasonParam]: season } : {},
-  );
+  const { sport, path } = resolveLeague(league_id);
+  const { data } = await fetchEnvelope<StandingsData>(path);
   const tables = selectGroup(normalizeStandings(data), group);
 
   const entities = await lookupEntities([
@@ -99,7 +127,7 @@ export async function getStandings({
       entity_id: league_id,
       name: leagueEntity?.name ?? null,
       href: leagueEntity?.href ?? null,
-      sport: league.sport,
+      sport,
     },
     tables: tables.map(({ title, rows }) => ({
       title,

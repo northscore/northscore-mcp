@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeStandings } from '@/services/api/normalizers.js';
+import { normalizeStandings } from '@/services/standings.js';
 import { apiStanding } from '../support/fixtures.js';
 
 describe('normalizeStandings', () => {

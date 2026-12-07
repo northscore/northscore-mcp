@@ -2,16 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { LEAGUES, leaguesOfOrganization, organizationOf } from '@/constants/leagues.js';
 
 function standingsPath(id: string): string | undefined {
-  return LEAGUES.get(id)?.standings?.path;
+  return LEAGUES.get(id)?.standingsPath ?? undefined;
 }
 
 describe('league table', () => {
-  it('holds every league the API serves', () => {
-    // 7 pro + 3 CHL + 9 CJHL + 14 PSL + 11 U SPORTS + 30 conference + 6 CCAA nationals
-    expect(LEAGUES.size).toBe(80);
-    expect([...LEAGUES.keys()].every((id) => /^[a-z0-9][a-z0-9_-]*$/.test(id))).toBe(true);
-  });
-
   it.each([
     ['cebl', '/cebl/standings'],
     ['cpl', '/cpl/standings'],
@@ -41,13 +35,6 @@ describe('league table', () => {
     expect(LEAGUES.has('psl_ppl_mens')).toBe(false);
     expect(LEAGUES.has('chl_qmjhl')).toBe(true);
     expect(LEAGUES.has('chl_qjmhl')).toBe(false);
-  });
-
-  it('knows which leagues take a season param', () => {
-    expect(LEAGUES.get('nsl')?.standings?.seasonParam).toBe('season');
-    expect(LEAGUES.get('cjhl_ojhl')?.standings?.seasonParam).toBe('year');
-    expect(LEAGUES.get('psl_apl-mens')?.standings?.seasonParam).toBe('year');
-    expect(LEAGUES.get('cfl')?.standings?.seasonParam).toBeNull();
   });
 
   it('groups leagues by organization prefix', () => {

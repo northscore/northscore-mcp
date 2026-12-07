@@ -12,7 +12,7 @@
 import { LEAGUES } from '../../src/constants/leagues.js';
 import { fetchEnvelope, NorthscoreApiClientError } from '../../src/services/api/client.js';
 import { isDirectoryConfigured } from '../../src/services/entities.js';
-import { findGames, findNextGame, getStandings, searchLeagues } from '../../src/services/index.js';
+import { getGames, findNextGame, getStandings, searchLeagues } from '../../src/services/index.js';
 
 let passed = 0;
 let failed = 0;
@@ -89,7 +89,7 @@ await check('search carleton, games and next game', async () => {
   const team = results.find((result) => result.entity_id === 'usports_wbb_carleton');
   assert(Boolean(team?.href), 'team or its page link missing');
 
-  const games = await findGames({
+  const games = await getGames({
     team_ids: ['usports_wbb_carleton'],
     status: 'all',
     limit: 5,
@@ -103,7 +103,7 @@ await check('search carleton, games and next game', async () => {
 });
 
 await check('worst case: 100 games across all leagues', async () => {
-  const output = await findGames({
+  const output = await getGames({
     status: 'all',
     limit: 100,
     order: 'asc',

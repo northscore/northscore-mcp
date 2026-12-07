@@ -21,7 +21,7 @@ const annotations = (title: string) =>
     openWorldHint: false,
   }) as const;
 
-export const searchLeagues = {
+export const searchLeaguesTool = {
   name: 'search_leagues',
   title: 'Search Leagues and Teams',
   description:
@@ -34,11 +34,12 @@ export const searchLeagues = {
   outputSchema: searchLeaguesOutput,
 } as const;
 
-export const getGames = {
+export const getGamesTool = {
   name: 'get_games',
   title: 'Get Games',
   description:
-    'Schedules, live scores and results as one list sorted by start time. Filter by sport, ' +
+    'Schedules, live scores and recent results (current data, not a historical archive) as one ' +
+    'list sorted by start time. Filter by sport, ' +
     'league_ids, organization_ids, team_ids (all from search_leagues), status and date range; ' +
     'different filters combine with AND, values within one filter with OR. With no dates it ' +
     'returns today and the next 14 days, so pass a past start_date (and order "desc") for ' +
@@ -50,11 +51,11 @@ export const getGames = {
   outputSchema: getGamesOutput,
 } as const;
 
-export const getStandings = {
+export const getStandingsTool = {
   name: 'get_standings',
   title: 'Get Standings',
   description:
-    'Standings table(s) for one league, one table per conference or division where the league ' +
+    'Current-season standings for one league, one table per conference or division where the league ' +
     'has them. Takes a league id from search_leagues (capabilities.standings must be true). ' +
     'Rows have rank, wins, losses, played, points and league-specific stats.',
   annotations: annotations('Get Standings'),
@@ -62,7 +63,7 @@ export const getStandings = {
   outputSchema: getStandingsOutput,
 } as const;
 
-export const findNextGame = {
+export const findNextGameTool = {
   name: 'find_next_game',
   title: 'Find Next Game',
   description:
@@ -75,4 +76,4 @@ export const findNextGame = {
 } as const;
 
 /** Registration order = `tools/list` order. */
-export const TOOLS = [searchLeagues, getGames, getStandings, findNextGame] as const;
+export const TOOLS = [searchLeaguesTool, getGamesTool, getStandingsTool, findNextGameTool] as const;

@@ -3,10 +3,14 @@
  */
 
 import { McpServer } from '@modelcontextprotocol/server';
-import { registerFindNextGameTool } from './tools/find-next-game.js';
-import { registerGetGamesTool } from './tools/games.js';
-import { registerSearchLeaguesTool } from './tools/search-leagues.js';
-import { registerGetStandingsTool } from './tools/standings.js';
+import {
+  findNextGameTool,
+  getGamesTool,
+  getStandingsTool,
+  searchLeaguesTool,
+} from './contract/index.js';
+import { findNextGame, getGames, getStandings, searchLeagues } from './services/index.js';
+import { registerTool } from './tools/helpers.js';
 
 export const SERVER_INFO = {
   name: 'northscore-mcp',
@@ -19,7 +23,8 @@ export function createServer(): McpServer {
     // Keys plus array items; the largest valid get_games input is 55
     maxToolInputElements: 64,
     instructions:
-      'Canadian sports data: games, live scores, results and standings for CEBL, CFL, CPL, ' +
+      'Current Canadian sports data (this season, not a historical archive): games, live scores, ' +
+      'results and standings for CEBL, CFL, CPL, ' +
       'HoopQueens, NSL, MWBA, NPL, CHL, CJHL, PSL, U SPORTS and CCAA colleges. ' +
       'Tools take canonical entity ids (e.g. "cebl", "chl_ohl", "usports_wbb_carleton"), not ' +
       'names: search_leagues turns a name into ids. Results marked "partial" are missing the ' +
@@ -27,10 +32,10 @@ export function createServer(): McpServer {
   });
 
   // Registration order is the tools/list order
-  registerSearchLeaguesTool(server);
-  registerGetGamesTool(server);
-  registerGetStandingsTool(server);
-  registerFindNextGameTool(server);
+  registerTool(server, searchLeaguesTool, searchLeagues);
+  registerTool(server, getGamesTool, getGames);
+  registerTool(server, getStandingsTool, getStandings);
+  registerTool(server, findNextGameTool, findNextGame);
 
   return server;
 }

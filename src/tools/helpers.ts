@@ -2,10 +2,15 @@
  * Shared helpers for MCP tool implementations.
  */
 
-import type { CallToolResult } from '@modelcontextprotocol/server';
+import type {
+  CallToolResult,
+  McpServer,
+  ToolAnnotations,
+  ToolCallback,
+} from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { CHARACTER_LIMIT } from '../constants/index.js';
-import { ToolError } from '../errors.js';
+import { ToolError, errorMessage } from '../errors.js';
 import { logger } from '../logger.js';
 import { NorthscoreApiClientError } from '../services/index.js';
 
@@ -59,11 +64,11 @@ export function describeApiError(error: NorthscoreApiClientError): string {
       return 'The Northscore API took too long to answer. Retry, or narrow the request.';
     case 'NETWORK_ERROR':
       return 'Could not reach the Northscore API. Retry shortly.';
-    case 'API_KEY_EXPIRED':
+    case 'FORBIDDEN':
       return 'The server is not authorized to call the Northscore API. This is a server configuration problem.';
     case 'NOT_FOUND':
       return 'The Northscore API has no data for this request. Check the ids with search_leagues.';
-    default:
+    case 'API_ERROR':
       return `The Northscore API returned an error (HTTP ${error.statusCode}).`;
   }
 }
@@ -75,7 +80,36 @@ export function errorResult(error: unknown): CallToolResult {
   else message = 'Unexpected server error. Retry, and report it if it persists.';
 
   logger.warn('Tool returned error', {
-    error: error instanceof Error ? error.message : String(error),
+    error: errorMessage(error),
   });
   return { content: [{ type: 'text', text: message }], isError: true };
+}
+
+interface ToolContract<Input extends z.ZodType, Output extends z.ZodType<Record<string, unknown>>> {
+  name: string;
+  title: string;
+  description: string;
+  annotations: ToolAnnotations;
+  inputSchema: Input;
+  outputSchema: Output;
+}
+
+/** Register a contract tool: `run` returns the structured result, or throws for an error result. */
+export function registerTool<
+  Input extends z.ZodType,
+  Output extends z.ZodType<Record<string, unknown>>,
+>(
+  server: McpServer,
+  { name, ...config }: ToolContract<Input, Output>,
+  run: (input: z.output<Input>) => Promise<z.output<Output>>,
+): void {
+  const handler = async (input: z.output<Input>): Promise<CallToolResult> => {
+    try {
+      return successResult(await run(input));
+    } catch (error) {
+      return errorResult(error);
+    }
+  };
+  // The SDK's callback type cannot be resolved for a generic schema; `run` carries the real types
+  server.registerTool(name, config, handler as ToolCallback<Input>);
 }

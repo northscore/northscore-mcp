@@ -9,11 +9,10 @@
 
 import { config } from '../config/env.js';
 import { SITE_URL } from '../constants/index.js';
-import { ENTITY_ID_PATTERN, ENTITY_KINDS, type Sport } from '../contract/index.js';
+import { ENTITY_ID_PATTERN, ENTITY_KINDS, type EntityKind, type Sport } from '../contract/index.js';
 import { z } from 'zod';
+import { errorMessage } from '../errors.js';
 import { logger } from '../logger.js';
-
-export type EntityKind = (typeof ENTITY_KINDS)[number];
 
 export interface EntityInfo {
   id: string;
@@ -47,6 +46,8 @@ const searchRowsSchema = z.array(z.object({ ...rowFields, kind: z.string(), rank
 const REQUEST_TIMEOUT_MS = 3_000;
 const CACHE_TTL_MS = 15 * 60_000;
 const LOOKUP_CHUNK_SIZE = 100;
+/** Callers can send any well-formed id, so the cache is emptied before it grows without bound. */
+const CACHE_MAX_ENTRIES = 5_000;
 
 /** Misses are cached too (`null`): `npl` and the CCAA nationals have no entity row. */
 const cache = new Map<string, { info: EntityInfo | null; expiresAt: number }>();
@@ -63,25 +64,26 @@ export function absoluteUrl(path: string | null): string | null {
   return path ? new URL(path, SITE_URL).href : null;
 }
 
-/** The directory says `hockey` for CHL and CJHL; the API says `ice_hockey`. */
+/** Directory sport -> API sport, where they differ (CHL and CJHL rows say `hockey`). */
+const SPORT_ALIASES: Readonly<Record<string, Sport>> = { hockey: 'ice_hockey' };
+
 export function normalizeSport(sport: string | null): string | null {
-  return sport === 'hockey' ? 'ice_hockey' : sport;
+  return sport === null ? null : (SPORT_ALIASES[sport] ?? sport);
 }
 
-function isKind(value: string): value is EntityKind {
-  return (ENTITY_KINDS as readonly string[]).includes(value);
-}
+const kindSchema = z.enum(ENTITY_KINDS);
 
 function toInfo(
   row: { id: string; name: string; sport: string | null; href: string | null; logo: string | null },
   kind: string,
   parentId: string | null,
 ): EntityInfo | null {
-  if (!isKind(kind)) return null; // schools have no pages yet
+  const parsedKind = kindSchema.safeParse(kind);
+  if (!parsedKind.success) return null; // schools have no pages yet
   return {
     id: row.id,
     name: row.name,
-    kind,
+    kind: parsedKind.data,
     sport: normalizeSport(row.sport),
     parentId,
     href: absoluteUrl(row.href),
@@ -104,11 +106,13 @@ async function request<T>(path: string, schema: z.ZodType<T>, init: RequestInit 
   return schema.parse(await response.json());
 }
 
-function fetchChunk(ids: string[]): Promise<EntityInfo[]> {
+async function fetchChunk(ids: string[]): Promise<EntityInfo[]> {
   const select = 'id,name,entity_type,sport,parent_id,href,logo';
-  return request(`entities?select=${select}&id=in.(${ids.join(',')})`, entityRowsSchema).then(
-    (rows) => rows.flatMap((row) => toInfo(row, row.entity_type, row.parent_id) ?? []),
+  const rows = await request(
+    `entities?select=${select}&id=in.(${ids.join(',')})`,
+    entityRowsSchema,
   );
+  return rows.flatMap((row) => toInfo(row, row.entity_type, row.parent_id) ?? []);
 }
 
 /**
@@ -117,6 +121,7 @@ function fetchChunk(ids: string[]): Promise<EntityInfo[]> {
  */
 export async function lookupEntities(ids: Iterable<string>): Promise<Map<string, EntityInfo>> {
   const found = new Map<string, EntityInfo>();
+  if (!isDirectoryConfigured()) return found;
   const missing: string[] = [];
   const now = Date.now();
 
@@ -125,7 +130,7 @@ export async function lookupEntities(ids: Iterable<string>): Promise<Map<string,
     const hit = cache.get(id);
     if (hit && hit.expiresAt > now) {
       if (hit.info) found.set(id, hit.info);
-    } else if (isDirectoryConfigured()) {
+    } else {
       missing.push(id);
     }
   }
@@ -138,6 +143,7 @@ export async function lookupEntities(ids: Iterable<string>): Promise<Map<string,
     chunks.map(async (chunk) => {
       try {
         const rows = await fetchChunk(chunk);
+        if (cache.size > CACHE_MAX_ENTRIES) cache.clear();
         const expiresAt = Date.now() + CACHE_TTL_MS;
         const infos = new Map(rows.map((info) => [info.id, info]));
         for (const id of chunk) {
@@ -147,7 +153,7 @@ export async function lookupEntities(ids: Iterable<string>): Promise<Map<string,
         }
       } catch (error) {
         logger.warn('Entity lookup failed; continuing without links', {
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
       }
     }),
@@ -156,12 +162,13 @@ export async function lookupEntities(ids: Iterable<string>): Promise<Map<string,
   return found;
 }
 
-/** The directory's sport values for one API sport (`ice_hockey` is `hockey` for CHL and CJHL). */
+/** Every directory value for one API sport: itself plus its aliases. */
 function directorySports(sport: Sport): string[] {
-  return sport === 'ice_hockey' ? ['hockey', 'ice_hockey'] : [sport];
+  const aliases = Object.keys(SPORT_ALIASES).filter((alias) => SPORT_ALIASES[alias] === sport);
+  return [sport, ...aliases];
 }
 
-export interface SearchQuery {
+interface SearchQuery {
   query: string;
   kind?: EntityKind | undefined;
   sport?: Sport | undefined;

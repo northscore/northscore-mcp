@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTER_LIMIT } from '@/constants/index.js';
 import { ToolError } from '@/errors.js';
-import { NorthscoreApiClientError } from '@/services/index.js';
+import { NorthscoreApiClientError, type ApiErrorType } from '@/services/api/client.js';
 import { describeApiError, errorResult, successResult } from '@/tools/helpers.js';
 
-const apiError = (status: number, type: string, message = 'boom', details = {}) =>
+const clientError = (status: number, type: ApiErrorType, message = 'boom', details = {}) =>
   new NorthscoreApiClientError(message, status, type, details);
 
 describe('successResult', () => {
@@ -41,7 +41,7 @@ describe('errorResult', () => {
 describe('describeApiError', () => {
   it('lists each validation problem', () => {
     const message = describeApiError(
-      apiError(422, 'VALIDATION_ERROR', 'Invalid', {
+      clientError(422, 'VALIDATION_ERROR', 'Invalid', {
         errors: [{ location: 'query -> league_ids', message: 'Unknown id: nope' }],
       }),
     );
@@ -51,15 +51,15 @@ describe('describeApiError', () => {
 
   it('tells the caller when to retry a 429 or 503', () => {
     expect(
-      describeApiError(apiError(429, 'RATE_LIMIT', 'x', { retry_after_seconds: 30 })),
+      describeApiError(clientError(429, 'RATE_LIMIT', 'x', { retry_after_seconds: 30 })),
     ).toContain('Retry in 30 seconds');
-    expect(describeApiError(apiError(503, 'SERVER_ERROR', 'Could not load games'))).toContain(
+    expect(describeApiError(clientError(503, 'SERVER_ERROR', 'Could not load games'))).toContain(
       'temporarily unavailable',
     );
-    expect(describeApiError(apiError(429, 'RATE_LIMIT'))).toContain('Retry shortly');
+    expect(describeApiError(clientError(429, 'RATE_LIMIT'))).toContain('Retry shortly');
     expect(
       describeApiError(
-        apiError(503, 'SERVER_ERROR', 'Service unavailable', {
+        clientError(503, 'SERVER_ERROR', 'Service unavailable', {
           detail: 'Could not load games for: cebl',
         }),
       ),
@@ -67,15 +67,17 @@ describe('describeApiError', () => {
   });
 
   it('covers timeout, network, key and other failures without leaking the key', () => {
-    expect(describeApiError(apiError(408, 'TIMEOUT'))).toMatch(/too long/);
-    expect(describeApiError(apiError(0, 'NETWORK_ERROR'))).toMatch(/Could not reach/);
-    expect(describeApiError(apiError(403, 'API_KEY_EXPIRED'))).toMatch(/configuration/);
-    expect(describeApiError(apiError(404, 'NOT_FOUND', 'Gone'))).toContain('search_leagues');
+    expect(describeApiError(clientError(408, 'TIMEOUT'))).toMatch(/too long/);
+    expect(describeApiError(clientError(0, 'NETWORK_ERROR'))).toMatch(/Could not reach/);
+    expect(describeApiError(clientError(403, 'FORBIDDEN'))).toMatch(/configuration/);
+    expect(describeApiError(clientError(404, 'NOT_FOUND', 'Gone'))).toContain('search_leagues');
   });
 
   it('never repeats upstream internals', () => {
     const detail = 'CEBL service unavailable: API key not configured';
-    expect(describeApiError(apiError(503, 'SERVER_ERROR', 'x', { detail }))).not.toContain('key');
-    expect(describeApiError(apiError(400, 'API_ERROR', 'x', { detail }))).not.toContain('key');
+    expect(describeApiError(clientError(503, 'SERVER_ERROR', 'x', { detail }))).not.toContain(
+      'key',
+    );
+    expect(describeApiError(clientError(400, 'API_ERROR', 'x', { detail }))).not.toContain('key');
   });
 });

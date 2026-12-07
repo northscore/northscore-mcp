@@ -86,28 +86,6 @@ describe('getStandings', () => {
     expect(getStandingsOutput.safeParse(output).success).toBe(true);
   });
 
-  it('sends the season under the league-specific param', async () => {
-    const fetchMock = mockFetch({
-      api: () => json(envelope([apiStanding('Roses', 1)])),
-      directory: () => json([]),
-    });
-    await getStandings({ league_id: 'nsl', season: 2025 });
-    await getStandings({ league_id: 'psl_ppl-mens', season: 2025 });
-    const [nsl, psl] = fetchMock.mock.calls
-      .filter(([url]) => String(url).includes('api.test'))
-      .map(([url]) => new URL(String(url)).searchParams);
-    expect(nsl?.get('season')).toBe('2025');
-    expect(psl?.get('year')).toBe('2025');
-  });
-
-  it('rejects a season for leagues without one, without calling the API', async () => {
-    const fetchMock = mockFetch({});
-    await expect(getStandings({ league_id: 'cfl', season: 2025 })).rejects.toThrow(
-      /no season option/,
-    );
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
   it('explains unknown and standings-less ids', async () => {
     mockFetch({});
     await expect(getStandings({ league_id: 'chl_nope' })).rejects.toThrow(

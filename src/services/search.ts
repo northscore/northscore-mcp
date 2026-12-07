@@ -4,7 +4,7 @@
 
 import { LEAGUES, leaguesOfOrganization, organizationOf } from '../constants/leagues.js';
 import type { SearchLeaguesInput, SearchLeaguesOutput, SearchResult } from '../contract/index.js';
-import { ToolError } from '../errors.js';
+import { ToolError, errorMessage } from '../errors.js';
 import { logger } from '../logger.js';
 import { isDirectoryConfigured, lookupEntities, searchEntities } from './entities.js';
 import type { EntityInfo, SearchHit } from './entities.js';
@@ -16,18 +16,18 @@ export function capabilitiesOf(
 ): SearchResult['capabilities'] {
   switch (hit.kind) {
     case 'league':
-      return { games: LEAGUES.has(hit.id), standings: Boolean(LEAGUES.get(hit.id)?.standings) };
+      return { games: LEAGUES.has(hit.id), standings: Boolean(LEAGUES.get(hit.id)?.standingsPath) };
     case 'organization':
       return { games: leaguesOfOrganization(hit.id).length > 0, standings: false };
     case 'team':
       return {
         games: leaguesOfOrganization(organizationOf(hit.id)).length > 0,
-        standings: Boolean(leagueId && LEAGUES.get(leagueId)?.standings),
+        standings: Boolean(leagueId && LEAGUES.get(leagueId)?.standingsPath),
       };
   }
 }
 
-export function toSearchResult(hit: SearchHit, leagueId: string | null): SearchResult {
+function toSearchResult(hit: SearchHit, leagueId: string | null): SearchResult {
   return {
     entity_id: hit.id,
     name: hit.name,
@@ -51,9 +51,7 @@ export async function searchLeagues({
     throw new ToolError('Search is not configured on this server (entity directory unset).');
   }
   const hits = await searchEntities({ query, kind, sport, limit }).catch((error: unknown) => {
-    logger.warn('Entity search failed', {
-      error: error instanceof Error ? error.message : String(error),
-    });
+    logger.warn('Entity search failed', { error: errorMessage(error) });
     throw new ToolError('Search is temporarily unavailable. Retry shortly.');
   });
 

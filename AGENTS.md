@@ -152,7 +152,7 @@ The 4 public tools need no login (see Target design). If a per-user feature is a
 
 `StandardResponse<T>` wrapper on every endpoint: `{ success, data, error_message, message, request_id, timestamp }`. Unwrap `data`; throw on `!success`.
 
-Response shapes vary by league: some return `T[]`, some `{ [key]: T[] }`, some single objects. Normalize to a consistent shape in the service layer (see `src/services/api/normalizers.ts`).
+Response shapes vary by league: some return `T[]`, some `{ [key]: T[] }`, some single objects. Normalize to a consistent shape in the service layer (see `normalizeStandings` in `src/services/standings.ts`).
 
 ### League families (12)
 
@@ -162,7 +162,7 @@ League ids are canonical entity ids; the part before the first `_` is the organi
 |---|---|---|
 | CEBL, CFL, CPL, HoopQueens, NPL, NSL, MWBA | `cebl`, `cfl`, `cpl`, `hoopqueens`, `npl`, `nsl`, `mwba` | one league each; NPL has no entity row, so no page link |
 | CHL | `chl_ohl`, `chl_whl`, `chl_qmjhl` | hockey |
-| CJHL | `cjhl_{ajhl,cchl,mjhl,nojhl,ojhl,sijhl,sjhl,mhl,lhjaaaq}` | junior hockey; standings take `season` |
+| CJHL | `cjhl_{ajhl,cchl,mjhl,nojhl,ojhl,sijhl,sjhl,mhl,lhjaaaq}` | junior hockey |
 | U SPORTS | `usports_{mbb,wbb,mvb,wvb,mfb,msoc,wsoc,mhky,whky}` plus `wrug`, `wfh` (games only) | standings keyed by conference |
 | CCAA | `{ocaa,acac,pacwest,acaa,mcac}_{mbb,wbb,mvb,wvb,msoc,wsoc}`, plus `ccaa_*` nationals (games only) | 5 college conferences |
 | PSL | `psl_{ppl,apl,bcpl,opl-1,opl-2,opl-3,opl-u20}-{mens,womens}` | 14 sub-leagues, hyphenated; only returned when named |
@@ -175,14 +175,16 @@ All game tools use `GET /games` (one flat list, filters ANDed, values within a f
 
 ## MCP Tools
 
-Definitions (name, title, description, annotations, Zod input and output schemas) live in `src/contract/tools.ts`. Registration is in `src/tools/`, one thin file per tool. Order in `tools/list` is fixed: `search_leagues`, `get_games`, `get_standings`, `find_next_game`.
+Definitions (name, title, description, annotations, Zod input and output schemas) live in `src/contract/tools.ts`. `registerTool` in `src/tools/helpers.ts` registers each one with its service function (four lines in `src/server.ts`). Order in `tools/list` is fixed: `search_leagues`, `get_games`, `get_standings`, `find_next_game`.
 
 | Tool | Input | Output |
 |---|---|---|
 | `search_leagues` | `query`, `kind?`, `sport?`, `limit` (default 10, max 25) | `results[]`: `entity_id`, `name`, `kind`, `sport`, `organization_id`, `league_entity_id`, `href`, `logo_url`, `capabilities {games, standings}` |
 | `get_games` | filters above, `limit` default 20, `order` asc/desc | `games[]` (compact: ids, teams, scores, `state`, start time, venue, broadcasts), `leagues` (name + `href` by id), `count`, `has_more`, `partial`, `failed_leagues`, resolved dates |
-| `get_standings` | `league_id`, `season?` (NSL, PSL, CJHL only), `group?` | `league`, `tables[]` (one per conference/division) with `rank`, wins, losses, `played`, `points`, `stats`, links |
+| `get_standings` | `league_id`, `group?` (current season only) | `league`, `tables[]` (one per conference/division) with `rank`, wins, losses, `played`, `points`, `stats`, links |
 | `find_next_game` | `team_id`, `from_date?`, `timezone?` | `game` or null, `searched_until`, `partial`; looks 365 days ahead, skips a game in progress or one that started over 3 hours ago |
+
+Scope: current information (this season's schedules, live scores, results and standings), not a historical archive.
 
 Rules: all tools are read-only (`readOnlyHint`, `destructiveHint: false`, `idempotentHint`; `openWorldHint: false`: one fixed dataset), return `structuredContent` validated against the `outputSchema` plus the same JSON, minified, as the text block, and take canonical ids only. Failures come back as `isError` results with a message that says how to fix the call (422 lists the bad parameters, 429/503 say when to retry). Results above `CHARACTER_LIMIT` (500,000 characters) are refused, never cut.
 
@@ -198,10 +200,10 @@ Standings: `src/constants/leagues.ts` holds every league id (80), its sport and 
   /config      - env + validation
   /constants   - league table (ids, sport, standings route), timeouts, size limit
   /services
-    /api       - client.ts (fetch, StandardResponse envelope, errors), normalizers.ts (standings)
+    /api       - client.ts (fetch, StandardResponse envelope, errors)
     games.ts, standings.ts, search.ts - one service per tool
     entities.ts - Supabase entity directory (search, batched lookup, cache)
-  /tools       - one thin file per MCP tool, plus helpers (results, errors)
+  /tools       - helpers.ts: tool registration, results and error messages
   /types       - API types (generated.ts is generated from OpenAPI)
   /ui          - MCP App UI components (added during UI phase)
 ```

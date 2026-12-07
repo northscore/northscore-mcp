@@ -10,20 +10,14 @@ import type { Sport } from '../contract/index.js';
 export interface League {
   id: string;
   sport: Sport;
-  /** Standings route and its season query param; null = the API has no standings. */
-  standings: { path: string; seasonParam: 'season' | 'year' | null } | null;
+  /** Standings route (current season); null = the API has no standings. */
+  standingsPath: string | null;
 }
-
-type StandingsOptions = Pick<NonNullable<League['standings']>, 'seasonParam'>;
 
 const leagues = new Map<string, League>();
 
-function add(id: string, sport: Sport, path: string | null, options?: StandingsOptions): void {
-  leagues.set(id, {
-    id,
-    sport,
-    standings: path === null ? null : { path, seasonParam: options?.seasonParam ?? null },
-  });
+function add(id: string, sport: Sport, standingsPath: string | null): void {
+  leagues.set(id, { id, sport, standingsPath });
 }
 
 // Single-league organizations: /{id}/standings
@@ -32,7 +26,7 @@ add('cpl', 'soccer', '/cpl/standings');
 add('cebl', 'basketball', '/cebl/standings');
 add('hoopqueens', 'basketball', '/hoopqueens/standings');
 add('npl', 'basketball', '/npl/standings');
-add('nsl', 'soccer', '/nsl/standings', { seasonParam: 'season' });
+add('nsl', 'soccer', '/nsl/standings');
 add('mwba', 'basketball', '/mwba/standings');
 
 for (const code of ['ohl', 'whl', 'qmjhl']) {
@@ -40,14 +34,12 @@ for (const code of ['ohl', 'whl', 'qmjhl']) {
 }
 
 for (const code of ['ajhl', 'cchl', 'mjhl', 'nojhl', 'ojhl', 'sijhl', 'sjhl', 'mhl', 'lhjaaaq']) {
-  add(`cjhl_${code}`, 'ice_hockey', `/cjhl/${code}/standings`, { seasonParam: 'year' });
+  add(`cjhl_${code}`, 'ice_hockey', `/cjhl/${code}/standings`);
 }
 
 for (const tier of ['ppl', 'apl', 'bcpl', 'opl-1', 'opl-2', 'opl-3', 'opl-u20']) {
   for (const gender of ['mens', 'womens']) {
-    add(`psl_${tier}-${gender}`, 'soccer', `/psl/${tier}-${gender}/standings`, {
-      seasonParam: 'year',
-    });
+    add(`psl_${tier}-${gender}`, 'soccer', `/psl/${tier}-${gender}/standings`);
   }
 }
 

@@ -1,5 +1,6 @@
 import { config } from '../../config/env.js';
 import { API_TIMEOUT_MS } from '../../constants/index.js';
+import { errorMessage } from '../../errors.js';
 import { logger } from '../../logger.js';
 import type { ApiEnvelope } from '../../types/api.js';
 import { isApiError, isSuccessEnvelope } from '../../types/api.js';
@@ -11,11 +12,21 @@ export type QueryParams = Record<string, string | number | readonly string[] | u
  * Northscore API failure. `type` is a stable label for tools to branch on;
  * `details` carries the API's own details (plus `retry_after_seconds` on 429/503).
  */
+export type ApiErrorType =
+  | 'FORBIDDEN'
+  | 'NOT_FOUND'
+  | 'VALIDATION_ERROR'
+  | 'RATE_LIMIT'
+  | 'SERVER_ERROR'
+  | 'API_ERROR'
+  | 'TIMEOUT'
+  | 'NETWORK_ERROR';
+
 export class NorthscoreApiClientError extends Error {
   constructor(
     message: string,
     public statusCode: number,
-    public type: string,
+    public type: ApiErrorType,
     public details: Record<string, unknown> = {},
   ) {
     super(message);
@@ -23,14 +34,14 @@ export class NorthscoreApiClientError extends Error {
   }
 }
 
-const ERROR_TYPES: Readonly<Record<number, string>> = {
-  403: 'API_KEY_EXPIRED',
+const ERROR_TYPES: Readonly<Record<number, ApiErrorType>> = {
+  403: 'FORBIDDEN',
   404: 'NOT_FOUND',
   422: 'VALIDATION_ERROR',
   429: 'RATE_LIMIT',
 };
 
-function errorType(status: number): string {
+function errorType(status: number): ApiErrorType {
   return ERROR_TYPES[status] ?? (status >= 500 ? 'SERVER_ERROR' : 'API_ERROR');
 }
 
@@ -106,6 +117,5 @@ function toClientError(error: unknown): NorthscoreApiClientError {
   if (error instanceof DOMException && error.name === 'TimeoutError') {
     return new NorthscoreApiClientError('Request timeout', 408, 'TIMEOUT');
   }
-  const message = error instanceof Error ? error.message : String(error);
-  return new NorthscoreApiClientError(`Network error: ${message}`, 0, 'NETWORK_ERROR');
+  return new NorthscoreApiClientError(`Network error: ${errorMessage(error)}`, 0, 'NETWORK_ERROR');
 }

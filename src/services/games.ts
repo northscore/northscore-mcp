@@ -26,7 +26,7 @@ const DEFAULT_WINDOW_DAYS = 14;
 type LeagueRef = GetGamesOutput['leagues'][string];
 type GameState = Game['state'];
 
-const STATES: Readonly<Record<string, GameState>> = {
+const STATES: Readonly<Record<string, Exclude<GameState, 'unknown'>>> = {
   SCHEDULED: 'scheduled',
   LIVE: 'live',
   FINAL: 'final',
@@ -41,11 +41,6 @@ const COMPETITIONS: Readonly<Record<string, string>> = {
   PRE_SEASON: 'Pre-season',
 };
 
-export interface DateWindow {
-  start_date: string;
-  end_date: string;
-}
-
 /**
  * Fill the default window: today and the next 14 days, in `timezone`. With only an
  * `end_date` in the past ("results up to Dec 1") it is the 14 days up to that day.
@@ -54,7 +49,7 @@ export function resolveWindow(
   { start_date, end_date }: Pick<GetGamesInput, 'start_date' | 'end_date'>,
   timezone: string,
   now: Date = new Date(),
-): DateWindow {
+): { start_date: string; end_date: string } {
   const today = todayIn(timezone, now);
   const start =
     start_date ?? (end_date && end_date < today ? addDays(end_date, -DEFAULT_WINDOW_DAYS) : today);
@@ -62,24 +57,6 @@ export function resolveWindow(
   const problem = dateRangeError(start, end);
   if (problem) throw new ToolError(problem);
   return { start_date: start, end_date: end };
-}
-
-export function buildGamesQuery(
-  input: Omit<GetGamesInput, 'start_date' | 'end_date'>,
-  window: DateWindow,
-  timezone: string,
-): QueryParams {
-  return {
-    sport: input.sport,
-    league_ids: input.league_ids,
-    organization_ids: input.organization_ids,
-    team_ids: input.team_ids,
-    status: input.status,
-    timezone,
-    ...window,
-    limit: input.limit,
-    order: input.order,
-  };
 }
 
 function compactTeam(side: ApiGame['home_team'], scored: boolean): Game['home'] {
@@ -94,10 +71,11 @@ function compactTeam(side: ApiGame['home_team'], scored: boolean): Game['home'] 
 
 /** One API game reduced to the fields a model needs (about 300 bytes). */
 export function compactGame(game: ApiGame): Game {
-  const state = STATES[game.status.split(' - ')[0] ?? ''] ?? 'unknown';
+  // "FINAL - OT" is a final with a detail worth keeping; plain statuses need no text
+  const [base = '', detail] = game.status.split(' - ');
+  const state = STATES[base] ?? 'unknown';
   const scored = state === 'live' || state === 'final';
-  // Live clock text, or the detail in "FINAL - OT"; plain statuses need none
-  const statusText = game.status_text ?? (game.status.includes(' - ') ? game.status : null);
+  const statusText = game.status_text ?? (detail ? game.status : null);
   const competition = game.competition && COMPETITIONS[game.competition];
 
   return {
@@ -118,24 +96,18 @@ export function compactGame(game: ApiGame): Game {
 }
 
 /** Name and page link of every league that appears in `games`. */
-export async function leaguesOf(games: Game[]): Promise<Record<string, LeagueRef>> {
+async function leaguesOf(games: Game[]): Promise<Record<string, LeagueRef>> {
   const ids = [...new Set(games.map((game) => game.league_entity_id))];
   const entities = await lookupEntities(ids);
   return Object.fromEntries(
-    ids.map((id) => [
-      id,
-      { name: entities.get(id)?.name ?? null, href: entities.get(id)?.href ?? null },
-    ]),
+    ids.map((id) => {
+      const entity = entities.get(id);
+      return [id, { name: entity?.name ?? null, href: entity?.href ?? null }];
+    }),
   );
 }
 
-interface GamesPage {
-  games: Game[];
-  leagues: Record<string, LeagueRef>;
-  has_more: boolean;
-  partial: boolean;
-  failed_leagues: string[];
-}
+type GamesPage = Pick<GetGamesOutput, 'games' | 'has_more' | 'partial' | 'failed_leagues'>;
 
 async function queryGames(params: QueryParams): Promise<GamesPage> {
   const { data, has_more, failed_leagues } = await fetchEnvelope<ApiGame[]>(
@@ -143,27 +115,26 @@ async function queryGames(params: QueryParams): Promise<GamesPage> {
     params,
     GAMES_TIMEOUT_MS,
   );
-  const games = data.map(compactGame);
   const failed = failed_leagues ?? [];
   return {
-    games,
-    leagues: await leaguesOf(games),
+    games: data.map(compactGame),
     has_more: has_more ?? false,
     partial: failed.length > 0,
     failed_leagues: failed,
   };
 }
 
-export async function findGames(input: GetGamesInput): Promise<GetGamesOutput> {
+export async function getGames(input: GetGamesInput): Promise<GetGamesOutput> {
   const timezone = input.timezone ?? DEFAULT_TIMEZONE;
   const window = resolveWindow(input, timezone);
-  const page = await queryGames(buildGamesQuery(input, window, timezone));
+  const page = await queryGames({ ...input, ...window, timezone });
   return {
     generated_at: isoNow(),
     timezone,
     ...window,
     count: page.games.length,
     ...page,
+    leagues: await leaguesOf(page.games),
   };
 }
 
@@ -184,7 +155,7 @@ export async function findNextGame({
   const today = todayIn(timezone, now);
   const start = from_date && from_date > today ? from_date : today;
   const end = addDays(start, MAX_RANGE_DAYS);
-  const { games, partial, failed_leagues, leagues } = await queryGames({
+  const { games, partial, failed_leagues } = await queryGames({
     team_ids: [team_id],
     status: 'scheduled',
     order: 'asc',
@@ -202,6 +173,6 @@ export async function findNextGame({
     game,
     partial,
     failed_leagues,
-    leagues: game ? { [game.league_entity_id]: leagues[game.league_entity_id]! } : {},
+    leagues: await leaguesOf(game ? [game] : []),
   };
 }

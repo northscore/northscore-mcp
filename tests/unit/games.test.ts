@@ -1,16 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToolError } from '@/errors.js';
-import { NorthscoreApiClientError } from '@/services/index.js';
-import {
-  buildGamesQuery,
-  compactGame,
-  findGames,
-  findNextGame,
-  resolveWindow,
-} from '@/services/games.js';
+import { compactGame, getGames, findNextGame, resolveWindow } from '@/services/games.js';
 import { clearEntityCache } from '@/services/entities.js';
 import { getGamesOutput, findNextGameOutput } from '@/contract/index.js';
-import { apiError, apiGame, entityRow, envelope, json, mockFetch } from '../support/fixtures.js';
+import { apiGame, entityRow, envelope, json, mockFetch } from '../support/fixtures.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -74,7 +67,7 @@ describe('compactGame', () => {
   });
 });
 
-describe('resolveWindow and buildGamesQuery', () => {
+describe('resolveWindow', () => {
   const now = new Date('2026-12-07T15:00:00Z');
 
   it('defaults to today plus 14 days in the timezone', () => {
@@ -103,19 +96,9 @@ describe('resolveWindow and buildGamesQuery', () => {
     ).toThrow(ToolError);
     expect(() => resolveWindow({ start_date: '2026-01-01' }, 'America/Toronto', now)).not.toThrow();
   });
-
-  it('sends repeated params and skips unset ones', () => {
-    const query = buildGamesQuery(
-      { status: 'all', limit: 20, order: 'asc', team_ids: ['a_b'] },
-      { start_date: '2026-12-07', end_date: '2026-12-21' },
-      'America/Toronto',
-    );
-    expect(query).toMatchObject({ team_ids: ['a_b'], limit: 20, order: 'asc' });
-    expect(query.sport).toBeUndefined();
-  });
 });
 
-describe('findGames', () => {
+describe('getGames', () => {
   it('queries /games once and links leagues from the directory', async () => {
     const fetchMock = mockFetch({
       api: () => json(envelope([apiGame()], { has_more: true })),
@@ -125,7 +108,7 @@ describe('findGames', () => {
         ]),
     });
 
-    const output = await findGames({
+    const output = await getGames({
       team_ids: ['usports_wbb_carleton', 'usports_wbb_waterloo'],
       status: 'all',
       limit: 20,
@@ -161,7 +144,7 @@ describe('findGames', () => {
       api: () => json(envelope([apiGame()], { has_more: false, failed_leagues: ['cebl'] })),
       directory: () => json([]),
     });
-    const output = await findGames({ status: 'all', limit: 20, order: 'asc' });
+    const output = await getGames({ status: 'all', limit: 20, order: 'asc' });
     expect(output).toMatchObject({ partial: true, failed_leagues: ['cebl'] });
   });
 
@@ -170,33 +153,9 @@ describe('findGames', () => {
       api: () => json(envelope([apiGame()], { has_more: false })),
       directory: () => new Response('down', { status: 503 }),
     });
-    const output = await findGames({ status: 'all', limit: 20, order: 'asc' });
+    const output = await getGames({ status: 'all', limit: 20, order: 'asc' });
     expect(output.games).toHaveLength(1);
     expect(output.leagues).toEqual({ usports_wbb: { name: null, href: null } });
-  });
-
-  it('turns a network failure of the directory into no links', async () => {
-    mockFetch({
-      api: () => json(envelope([apiGame()])),
-      directory: () => Promise.reject(new Error('boom')),
-    });
-    const output = await findGames({ status: 'all', limit: 20, order: 'asc' });
-    expect(output.leagues.usports_wbb).toEqual({ name: null, href: null });
-  });
-
-  it.each([
-    [422, 'VALIDATION_ERROR'],
-    [429, 'RATE_LIMIT'],
-    [503, 'SERVER_ERROR'],
-  ])('surfaces API status %i as %s', async (status, type) => {
-    mockFetch({
-      api: () => json(apiError(status, 'nope'), { status, headers: { 'retry-after': '12' } }),
-    });
-    const error = await findGames({ status: 'all', limit: 20, order: 'asc' }).catch(
-      (e: unknown) => e,
-    );
-    expect(error).toBeInstanceOf(NorthscoreApiClientError);
-    expect(error).toMatchObject({ statusCode: status, type, details: { retry_after_seconds: 12 } });
   });
 });
 

@@ -15,6 +15,8 @@ export type Sport = (typeof SPORTS)[number];
 
 export const ENTITY_KINDS = ['organization', 'league', 'team'] as const;
 
+export type EntityKind = (typeof ENTITY_KINDS)[number];
+
 export const GAME_STATES = [
   'scheduled',
   'live',
