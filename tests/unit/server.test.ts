@@ -99,6 +99,29 @@ describe('tool calls', () => {
     expect(output).toMatchObject({ league: { entity_id: 'chl_ohl' }, tables: [{ title: null }] });
   });
 
+  it('accepts get_games with every id list at its maximum', async () => {
+    mockFetch({ api: () => json(envelope([])), directory: () => json([]) });
+    const result = await client.callTool({
+      name: 'get_games',
+      arguments: {
+        league_ids: Array<string>(15).fill('cebl'),
+        organization_ids: Array<string>(10).fill('chl'),
+        team_ids: Array<string>(20).fill('cebl_calgary'),
+        sport: 'basketball',
+        status: 'all',
+        timezone: 'America/Toronto',
+        start_date: '2026-12-01',
+        end_date: '2026-12-02',
+        limit: 100,
+        order: 'asc',
+      },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(JSON.parse((result.content[0] as { text: string }).text)).toEqual(
+      result.structuredContent,
+    );
+  });
+
   it('rejects invalid input before any network call', async () => {
     const fetchMock = mockFetch({});
     const result = await client.callTool({

@@ -10,7 +10,7 @@ MCP (Model Context Protocol) server for [**Northscore**](https://www.northscore.
 
 ![Demo: Northscore MCP in Claude Code](assets/northscore_mcp_v0_demo.gif)
 
-*Demo showing Claude Code using the Northscore MCP — fetching league standings, then following up to get the top scorer using the same conversation context.*
+*Demo showing Claude Code using the Northscore MCP — fetching league standings, then following up in the same conversation context (recorded with an earlier tool set).*
 
 Built with TypeScript following [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) and [OpenAI Apps SDK](https://developers.openai.com/apps-sdk) standards.
 
@@ -108,7 +108,9 @@ The API must serve `GET /games` (not yet in production; point `NORTHSCORE_API_BA
   "args": ["/absolute/path/to/northscore-mcp/dist/index.js"],
   "env": {
     "NORTHSCORE_STATS_API_KEY": "123",
-    "NORTHSCORE_API_BASE_URL": "http://localhost:8080/api/v1"
+    "NORTHSCORE_API_BASE_URL": "http://localhost:8080/api/v1",
+    "SUPABASE_URL": "https://your-project.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "your_publishable_key"
   }
 }
 ```

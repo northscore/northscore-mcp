@@ -39,7 +39,9 @@ export const getGamesInput = z
     timezone: timezoneSchema
       .optional()
       .describe(`IANA timezone the dates are read in. Default ${DEFAULT_TIMEZONE}`),
-    start_date: dateSchema.optional().describe('First day, YYYY-MM-DD. Default: today'),
+    start_date: dateSchema
+      .optional()
+      .describe('First day, YYYY-MM-DD. Default: today (14 days before a past end_date)'),
     end_date: dateSchema
       .optional()
       .describe('Last day (inclusive), YYYY-MM-DD. Default: 14 days after start_date'),
@@ -74,7 +76,9 @@ export const getStandingsInput = z.object({
 
 export const findNextGameInput = z.object({
   team_id: entityIdSchema.describe('Team id, e.g. "cebl_calgary"'),
-  from_date: dateSchema.optional().describe('Search from this day, YYYY-MM-DD. Default: today'),
+  from_date: dateSchema
+    .optional()
+    .describe('Search from this day (today or later), YYYY-MM-DD. Default: today'),
   timezone: timezoneSchema
     .optional()
     .describe(`IANA timezone the dates are read in. Default ${DEFAULT_TIMEZONE}`),

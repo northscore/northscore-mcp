@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToolError } from '@/errors.js';
 import { NorthscoreApiClientError } from '@/services/index.js';
 import {
@@ -84,10 +84,23 @@ describe('resolveWindow and buildGamesQuery', () => {
     });
   });
 
-  it('rejects a window the API would refuse', () => {
-    expect(() => resolveWindow({ end_date: '2026-12-01' }, 'America/Toronto', now)).toThrow(
-      ToolError,
+  it('reads a lone past end_date as the 14 days up to it', () => {
+    expect(resolveWindow({ end_date: '2026-12-01' }, 'America/Toronto', now)).toEqual({
+      start_date: '2026-11-17',
+      end_date: '2026-12-01',
+    });
+    expect(resolveWindow({ end_date: '2027-01-15' }, 'America/Toronto', now).start_date).toBe(
+      '2026-12-07',
     );
+  });
+
+  it('rejects a window the API would refuse', () => {
+    expect(() =>
+      resolveWindow({ start_date: '2026-12-07', end_date: '2026-12-01' }, 'America/Toronto', now),
+    ).toThrow(ToolError);
+    expect(() =>
+      resolveWindow({ start_date: '2025-01-01', end_date: '2026-12-01' }, 'America/Toronto', now),
+    ).toThrow(ToolError);
     expect(() => resolveWindow({ start_date: '2026-01-01' }, 'America/Toronto', now)).not.toThrow();
   });
 
@@ -188,24 +201,50 @@ describe('findGames', () => {
 });
 
 describe('findNextGame', () => {
-  it('asks for one scheduled game up to 365 days ahead', async () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-12-07T23:30:00Z'), toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const scheduled = (id: string, date: string, extra = {}) =>
+    apiGame({ id, date, status: 'SCHEDULED', ...extra });
+
+  it('asks for scheduled games from today up to 365 days ahead', async () => {
     const fetchMock = mockFetch({
-      api: () => json(envelope([apiGame({ status: 'SCHEDULED' })], { has_more: true })),
+      api: () => json(envelope([scheduled('next', '2026-12-10T00:00:00Z')], { has_more: true })),
       directory: () => json([]),
     });
-    const output = await findNextGame({ team_id: 'usports_wbb_carleton', from_date: '2026-12-07' });
+    const output = await findNextGame({ team_id: 'usports_wbb_carleton', from_date: '2026-01-01' });
 
     const params = new URL(String(fetchMock.mock.calls[0]?.[0])).searchParams;
     expect(Object.fromEntries(params)).toMatchObject({
       team_ids: 'usports_wbb_carleton',
       status: 'scheduled',
-      limit: '1',
+      limit: '3',
       order: 'asc',
       start_date: '2026-12-07',
       end_date: '2027-12-07',
     });
     expect(output.searched_until).toBe('2027-12-07');
     expect(output.game?.state).toBe('scheduled');
+    expect(findNextGameOutput.safeParse(output).success).toBe(true);
+  });
+
+  it('skips a game still marked scheduled hours after its start', async () => {
+    mockFetch({
+      api: () =>
+        json(
+          envelope([
+            scheduled('stale', '2026-12-07T18:00:00Z'),
+            scheduled('tbd', '2026-12-07T05:00:00Z', { time_tbd: true }),
+          ]),
+        ),
+      directory: () => json([]),
+    });
+    const output = await findNextGame({ team_id: 'usports_wbb_carleton' });
+    expect(output.game).toMatchObject({ id: 'tbd', start_time: '2026-12-07', time_tbd: true });
     expect(findNextGameOutput.safeParse(output).success).toBe(true);
   });
 

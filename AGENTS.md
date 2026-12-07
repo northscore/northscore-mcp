@@ -63,7 +63,7 @@ Retired: `get_leaderboard`, `get_team_info`, `get_team_stats`, `get_team_roster`
 
 - `search_leagues` calls the Supabase `search_entities` function over PostgREST with the publishable key (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`). Active entities are publicly readable, so no login is needed. Without the two variables search is off and results carry no links; the other tools still work.
 - The API returns no page links. The server looks them up in `entities` by ID (one batched select, cached in memory for 15 minutes) and adds the northscore.ca link to leagues, standings and search results. A league or team with no entity row (for example NPL) gets `href: null`; if the lookup fails the tools answer without links.
-- Output field names follow the website's app API (`/api/app/v1/scores`: `entity_id`, `href`, `logo_url`, `share_url`, `partial`, `failed_sources`).
+- Output field names follow the website's app API (`/api/app/v1/scores`: `entity_id`, `href`, `logo_url`, `partial`); failed leagues are listed as `failed_leagues`, as in the API.
 
 **Later: `school_ids`**. No school entities exist yet (teams only hold a school name in `metadata.school`). Until they do, a school is covered by `search_leagues` returning all of its team IDs, passed together as `team_ids`. Plan is in northscore-api #130.
 
@@ -90,7 +90,7 @@ OpenAPI:   http://localhost:8080/api/v1/openapi.json
 To curl an endpoint directly while debugging:
 
 ```bash
-curl -s -H "X-API-KEY: $NORTHSCORE_STATS_API_KEY" "http://localhost:8099/api/v1/games?team_ids=cebl_calgary&status=scheduled&limit=1&end_date=2027-06-01" | jq
+curl -s -H "X-API-KEY: $NORTHSCORE_STATS_API_KEY" "http://localhost:8080/api/v1/games?team_ids=cebl_calgary&status=scheduled&limit=1&end_date=2027-06-01" | jq
 curl -s -H "X-API-KEY: $NORTHSCORE_STATS_API_KEY" "http://localhost:8080/api/v1/cebl/standings" | jq
 ```
 
@@ -182,9 +182,9 @@ Definitions (name, title, description, annotations, Zod input and output schemas
 | `search_leagues` | `query`, `kind?`, `sport?`, `limit` (default 10, max 25) | `results[]`: `entity_id`, `name`, `kind`, `sport`, `organization_id`, `league_entity_id`, `href`, `logo_url`, `capabilities {games, standings}` |
 | `get_games` | filters above, `limit` default 20, `order` asc/desc | `games[]` (compact: ids, teams, scores, `state`, start time, venue, broadcasts), `leagues` (name + `href` by id), `count`, `has_more`, `partial`, `failed_leagues`, resolved dates |
 | `get_standings` | `league_id`, `season?` (NSL, PSL, CJHL only), `group?` | `league`, `tables[]` (one per conference/division) with `rank`, wins, losses, `played`, `points`, `stats`, links |
-| `find_next_game` | `team_id`, `from_date?`, `timezone?` | `game` or null, `searched_until`, `partial`; looks 365 days ahead, skips a game in progress |
+| `find_next_game` | `team_id`, `from_date?`, `timezone?` | `game` or null, `searched_until`, `partial`; looks 365 days ahead, skips a game in progress or one that started over 3 hours ago |
 
-Rules: all tools are read-only (`readOnlyHint`, `destructiveHint: false`, `idempotentHint`; `openWorldHint` false for search, true for the rest), return `structuredContent` validated against the `outputSchema` plus a short text fallback, and take canonical ids only. Failures come back as `isError` results with a message that says how to fix the call (422 lists the bad parameters, 429/503 say when to retry). Results above `CHARACTER_LIMIT` (500,000 characters) are refused, never cut.
+Rules: all tools are read-only (`readOnlyHint`, `destructiveHint: false`, `idempotentHint`; `openWorldHint: false`: one fixed dataset), return `structuredContent` validated against the `outputSchema` plus the same JSON, minified, as the text block, and take canonical ids only. Failures come back as `isError` results with a message that says how to fix the call (422 lists the bad parameters, 429/503 say when to retry). Results above `CHARACTER_LIMIT` (500,000 characters) are refused, never cut.
 
 Standings: `src/constants/leagues.ts` holds every league id (80), its sport and standings route. CPL `HOME`/`AWAY` splits are dropped, keyed groups (`OUA`, `EAST`) become titled tables, flat lists split by `division`. The requested league id is stamped on the output, because the API's own id on standings rows is not canonical for CHL, CJHL and PSL. No standings exist for `usports_wrug`, `usports_wfh` and the `ccaa_*` nationals.
 
@@ -201,7 +201,7 @@ Standings: `src/constants/leagues.ts` holds every league id (80), its sport and 
     /api       - client.ts (fetch, StandardResponse envelope, errors), normalizers.ts (standings)
     games.ts, standings.ts, search.ts - one service per tool
     entities.ts - Supabase entity directory (search, batched lookup, cache)
-  /tools       - one thin file per MCP tool, plus helpers (results, errors) and text fallbacks
+  /tools       - one thin file per MCP tool, plus helpers (results, errors)
   /types       - API types (generated.ts is generated from OpenAPI)
   /ui          - MCP App UI components (added during UI phase)
 ```

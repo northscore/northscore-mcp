@@ -9,14 +9,17 @@ import { ToolError } from '../errors.js';
 import { logger } from '../logger.js';
 import { NorthscoreApiClientError } from '../services/index.js';
 
-/** Successful result: short readable text plus the data as `structuredContent`. */
-export function successResult(text: string, data: Record<string, unknown>): CallToolResult {
-  const size = JSON.stringify(data).length;
+/**
+ * Successful result: the data as `structuredContent`, and the same JSON (minified) as text
+ * for clients that only read `content`, as the spec asks.
+ */
+export function successResult(data: Record<string, unknown>): CallToolResult {
+  const text = JSON.stringify(data);
   // Safety net: refuse an oversized result rather than silently cutting it
-  if (size > CHARACTER_LIMIT) {
+  if (text.length > CHARACTER_LIMIT) {
     return errorResult(
       new ToolError(
-        `The result is too large (${size} characters). Narrow the request: fewer leagues or teams, or a shorter date range.`,
+        `The result is too large (${text.length} characters). Narrow the request: fewer leagues or teams, or a shorter date range.`,
       ),
     );
   }
@@ -38,7 +41,6 @@ export function describeApiError(error: NorthscoreApiClientError): string {
   const retryAfter = error.details.retry_after_seconds;
   const wait = typeof retryAfter === 'number' ? ` Retry in ${retryAfter} seconds.` : '';
   const { detail } = error.details;
-  const reason = typeof detail === 'string' ? detail : error.message;
 
   switch (error.type) {
     case 'VALIDATION_ERROR':
@@ -46,9 +48,12 @@ export function describeApiError(error: NorthscoreApiClientError): string {
     case 'RATE_LIMIT':
       return `The Northscore API is rate limiting requests.${wait || ' Retry shortly.'}`;
     case 'SERVER_ERROR': {
-      const reason =
-        typeof error.details.detail === 'string' ? error.details.detail : error.message;
-      return `Northscore data is temporarily unavailable (${reason}).${wait || ' Retry shortly.'}`;
+      // Only the /games message naming the failed leagues is meant for callers
+      const failed =
+        typeof detail === 'string' && detail.startsWith('Could not load games')
+          ? ` ${detail}.`
+          : '';
+      return `Northscore data is temporarily unavailable.${failed}${wait || ' Retry shortly.'}`;
     }
     case 'TIMEOUT':
       return 'The Northscore API took too long to answer. Retry, or narrow the request.';
@@ -56,8 +61,10 @@ export function describeApiError(error: NorthscoreApiClientError): string {
       return 'Could not reach the Northscore API. Retry shortly.';
     case 'API_KEY_EXPIRED':
       return 'The server is not authorized to call the Northscore API. This is a server configuration problem.';
+    case 'NOT_FOUND':
+      return 'The Northscore API has no data for this request. Check the ids with search_leagues.';
     default:
-      return `The Northscore API returned an error: ${reason}.`;
+      return `The Northscore API returned an error (HTTP ${error.statusCode}).`;
   }
 }
 

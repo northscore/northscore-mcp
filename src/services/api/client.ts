@@ -82,9 +82,9 @@ export async function fetchEnvelope<T>(
     });
     if (!response.ok) throw await toApiError(response);
 
-    const body: unknown = await response.json();
+    const body: unknown = await response.json().catch(() => null);
     if (!isSuccessEnvelope<T>(body)) {
-      throw new NorthscoreApiClientError('API returned no data', 502, 'API_ERROR', { body });
+      throw new NorthscoreApiClientError('API returned no data', 502, 'API_ERROR');
     }
     logger.debug('API request ok', { endpoint: path, ms: Date.now() - startedAt });
     return body;

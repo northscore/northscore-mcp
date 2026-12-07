@@ -25,9 +25,11 @@ export const GAME_STATES = [
 ] as const;
 
 /** Canonical entity id such as `usports_wbb_carleton`; same rule as the API. */
+export const ENTITY_ID_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
+
 export const entityIdSchema = z
   .string()
-  .regex(/^[a-z0-9][a-z0-9_-]*$/, 'Use a canonical entity id from search_leagues')
+  .regex(ENTITY_ID_PATTERN, 'Use a canonical entity id from search_leagues')
   .max(80);
 
 export const dateSchema = z.iso.date();

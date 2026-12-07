@@ -46,13 +46,18 @@ export interface DateWindow {
   end_date: string;
 }
 
-/** Fill the default window: today and the next 14 days, in `timezone`. */
+/**
+ * Fill the default window: today and the next 14 days, in `timezone`. With only an
+ * `end_date` in the past ("results up to Dec 1") it is the 14 days up to that day.
+ */
 export function resolveWindow(
   { start_date, end_date }: Pick<GetGamesInput, 'start_date' | 'end_date'>,
   timezone: string,
   now: Date = new Date(),
 ): DateWindow {
-  const start = start_date ?? todayIn(timezone, now);
+  const today = todayIn(timezone, now);
+  const start =
+    start_date ?? (end_date && end_date < today ? addDays(end_date, -DEFAULT_WINDOW_DAYS) : today);
   const end = end_date ?? addDays(start, DEFAULT_WINDOW_DAYS);
   const problem = dateRangeError(start, end);
   if (problem) throw new ToolError(problem);
@@ -99,7 +104,8 @@ export function compactGame(game: ApiGame): Game {
     id: game.id,
     league_entity_id: game.league_entity_id,
     sport: game.sport,
-    start_time: game.date ?? null,
+    // A game with no time yet carries midnight at the venue; only its day means anything
+    start_time: (game.time_tbd ? game.date?.slice(0, 10) : game.date) ?? null,
     ...(game.time_tbd && { time_tbd: true as const }),
     state,
     ...(statusText && { status_text: statusText }),
@@ -161,29 +167,41 @@ export async function findGames(input: GetGamesInput): Promise<GetGamesOutput> {
   };
 }
 
+/** A feed can leave a played game "scheduled" for a while; one that started this long ago is not next. */
+const STALE_AFTER_MS = 3 * 60 * 60_000;
+
+function isUpcoming(game: Game, now: Date): boolean {
+  if (game.time_tbd || !game.start_time) return true;
+  return Date.parse(game.start_time) > now.getTime() - STALE_AFTER_MS;
+}
+
 export async function findNextGame({
   team_id,
   from_date,
   timezone = DEFAULT_TIMEZONE,
 }: FindNextGameInput): Promise<FindNextGameOutput> {
-  const start = from_date ?? todayIn(timezone);
+  const now = new Date();
+  const today = todayIn(timezone, now);
+  const start = from_date && from_date > today ? from_date : today;
   const end = addDays(start, MAX_RANGE_DAYS);
   const { games, partial, failed_leagues, leagues } = await queryGames({
     team_ids: [team_id],
     status: 'scheduled',
     order: 'asc',
-    limit: 1,
+    // A few, so a stale game earlier today does not hide the real next one
+    limit: 3,
     timezone,
     start_date: start,
     end_date: end,
   });
+  const game = games.find((candidate) => isUpcoming(candidate, now)) ?? null;
   return {
     generated_at: isoNow(),
     team_id,
     searched_until: end,
-    game: games[0] ?? null,
+    game,
     partial,
     failed_leagues,
-    leagues,
+    leagues: game ? { [game.league_entity_id]: leagues[game.league_entity_id]! } : {},
   };
 }

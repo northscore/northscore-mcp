@@ -8,15 +8,15 @@ const apiError = (status: number, type: string, message = 'boom', details = {}) 
   new NorthscoreApiClientError(message, status, type, details);
 
 describe('successResult', () => {
-  it('returns the text fallback and structured content', () => {
-    expect(successResult('hi', { a: 1 })).toEqual({
-      content: [{ type: 'text', text: 'hi' }],
+  it('returns the data as structured content and as minified JSON text', () => {
+    expect(successResult({ a: 1 })).toEqual({
+      content: [{ type: 'text', text: '{"a":1}' }],
       structuredContent: { a: 1 },
     });
   });
 
   it('refuses an oversized result instead of cutting it', () => {
-    const result = successResult('big', { items: 'x'.repeat(CHARACTER_LIMIT) });
+    const result = successResult({ items: 'x'.repeat(CHARACTER_LIMIT) });
     expect(result.isError).toBe(true);
     expect(result).not.toHaveProperty('structuredContent');
     expect(result.content[0]).toMatchObject({ text: expect.stringContaining('too large') });
@@ -70,6 +70,12 @@ describe('describeApiError', () => {
     expect(describeApiError(apiError(408, 'TIMEOUT'))).toMatch(/too long/);
     expect(describeApiError(apiError(0, 'NETWORK_ERROR'))).toMatch(/Could not reach/);
     expect(describeApiError(apiError(403, 'API_KEY_EXPIRED'))).toMatch(/configuration/);
-    expect(describeApiError(apiError(404, 'NOT_FOUND', 'Gone'))).toContain('Gone');
+    expect(describeApiError(apiError(404, 'NOT_FOUND', 'Gone'))).toContain('search_leagues');
+  });
+
+  it('never repeats upstream internals', () => {
+    const detail = 'CEBL service unavailable: API key not configured';
+    expect(describeApiError(apiError(503, 'SERVER_ERROR', 'x', { detail }))).not.toContain('key');
+    expect(describeApiError(apiError(400, 'API_ERROR', 'x', { detail }))).not.toContain('key');
   });
 });

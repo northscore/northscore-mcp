@@ -5,46 +5,47 @@ const nullableString = z.string().nullable();
 
 export const leagueRefSchema = z.object({
   name: nullableString,
-  /** northscore.ca page of the league */
-  href: nullableString,
+  href: nullableString.describe('northscore.ca page of the league'),
 });
 
 export const gameTeamSchema = z.object({
   entity_id: nullableString,
   name: z.string(),
   abbreviation: z.string().optional(),
-  /** Absent unless the game is live or final */
-  score: z.number().optional(),
+  score: z.number().optional().describe('Absent unless the game is live or final'),
 });
 
 /** One game; optional fields are left out when unknown to keep results small. */
 export const gameSchema = z.object({
   id: z.string(),
-  /** Key into the result's `leagues` map */
-  league_entity_id: z.string(),
+  league_entity_id: z.string().describe('Key into the result\'s "leagues" map'),
   sport: z.string(),
-  /** ISO 8601 UTC; when `time_tbd` is true only the day is known */
-  start_time: nullableString,
-  time_tbd: z.literal(true).optional(),
+  start_time: nullableString.describe(
+    'ISO 8601 UTC, or a bare YYYY-MM-DD day when "time_tbd" is true',
+  ),
+  time_tbd: z.literal(true).optional().describe('The start time is not announced yet'),
   state: z.enum(GAME_STATES),
-  /** Live clock text, or the detail of a final such as "FINAL - OT" */
-  status_text: z.string().optional(),
-  /** Set for playoffs, championship, all-star and pre-season games */
-  competition: z.string().optional(),
+  status_text: z
+    .string()
+    .optional()
+    .describe('Live clock text, or the detail of a final such as "FINAL - OT"'),
+  competition: z
+    .string()
+    .optional()
+    .describe('Set for playoffs, championship, all-star and pre-season games'),
   venue: z.string().optional(),
   broadcasts: z.array(z.string()).optional(),
   home: gameTeamSchema,
   away: gameTeamSchema,
 });
 
-/** League name and page link by entity id, for the leagues present in the games. */
-const leaguesSchema = z.record(z.string(), leagueRefSchema);
+const leaguesSchema = z
+  .record(z.string(), leagueRefSchema)
+  .describe('League name and page link by entity id, for the leagues of the games returned');
 
 const partialSchema = {
-  /** True when some leagues failed to load, so games are missing */
-  partial: z.boolean(),
-  /** League entity ids that failed; a retry may succeed */
-  failed_leagues: z.array(z.string()),
+  partial: z.boolean().describe('True when some leagues failed to load, so games are missing'),
+  failed_leagues: z.array(z.string()).describe('League ids that failed; a retry may succeed'),
   leagues: leaguesSchema,
 };
 
@@ -54,8 +55,9 @@ export const getGamesOutput = z.object({
   start_date: z.string(),
   end_date: z.string(),
   count: z.number(),
-  /** More games matched than `limit`: narrow the dates or filters to see them */
-  has_more: z.boolean(),
+  has_more: z
+    .boolean()
+    .describe('More games matched than "limit": narrow the dates or filters to see them'),
   ...partialSchema,
   games: z.array(gameSchema),
 });
@@ -63,8 +65,7 @@ export const getGamesOutput = z.object({
 export const findNextGameOutput = z.object({
   generated_at: z.string(),
   team_id: z.string(),
-  /** Last day searched */
-  searched_until: z.string(),
+  searched_until: z.string().describe('Last day searched'),
   game: gameSchema.nullable(),
   ...partialSchema,
 });
@@ -81,8 +82,9 @@ export const standingsRowSchema = z.object({
   losses: z.number(),
   played: z.number().nullable(),
   points: z.number().nullable(),
-  /** League-specific columns such as draws, goals_for, streak */
-  stats: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
+  stats: z
+    .record(z.string(), z.union([z.number(), z.string(), z.null()]))
+    .describe('League-specific columns such as draws, goals_for, streak'),
 });
 
 export const getStandingsOutput = z.object({
@@ -90,8 +92,7 @@ export const getStandingsOutput = z.object({
   league: leagueRefSchema.extend({ entity_id: z.string(), sport: z.string() }),
   tables: z.array(
     z.object({
-      /** Conference or division; null when the league has one table */
-      title: nullableString,
+      title: nullableString.describe('Conference or division; null when the league has one table'),
       rows: z.array(standingsRowSchema),
     }),
   ),
@@ -103,15 +104,14 @@ export const searchResultSchema = z.object({
   kind: z.enum(ENTITY_KINDS),
   sport: nullableString,
   organization_id: z.string(),
-  /** For a team, the league it plays in */
-  league_entity_id: nullableString,
+  league_entity_id: nullableString.describe('For a team, the league it plays in'),
   href: nullableString,
   logo_url: nullableString,
   capabilities: z.object({
-    /** Usable in get_games (leagues and organizations) or find_next_game (teams) */
-    games: z.boolean(),
-    /** The league has standings for get_standings */
-    standings: z.boolean(),
+    games: z
+      .boolean()
+      .describe('Usable in get_games (any kind) and, for a team, in find_next_game'),
+    standings: z.boolean().describe('The league has standings for get_standings'),
   }),
 });
 

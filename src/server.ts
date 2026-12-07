@@ -16,8 +16,8 @@ export const SERVER_INFO = {
 
 export function createServer(): McpServer {
   const server = new McpServer(SERVER_INFO, {
-    // Every tool takes a handful of scalar args — reject oversized payloads early
-    maxToolInputElements: 50,
+    // Keys plus array items; the largest valid get_games input is 55
+    maxToolInputElements: 64,
     instructions:
       'Canadian sports data: games, live scores, results and standings for CEBL, CFL, CPL, ' +
       'HoopQueens, NSL, MWBA, NPL, CHL, CJHL, PSL, U SPORTS and CCAA colleges. ' +

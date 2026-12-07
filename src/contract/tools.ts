@@ -11,14 +11,14 @@ import {
   searchLeaguesOutput,
 } from './outputs.js';
 
-/** Every tool is a read-only lookup; `openWorldHint` marks live third-party data. */
-const annotations = (title: string, openWorldHint: boolean) =>
+/** Every tool is a read-only lookup in one fixed dataset (closed world). */
+const annotations = (title: string) =>
   ({
     title,
     readOnlyHint: true,
     destructiveHint: false,
     idempotentHint: true,
-    openWorldHint,
+    openWorldHint: false,
   }) as const;
 
 export const searchLeagues = {
@@ -29,7 +29,7 @@ export const searchLeagues = {
     '(e.g. "usports_wbb_carleton"), sport, northscore.ca page link and what each supports. ' +
     'The ids are what get_games, get_standings and find_next_game accept. ' +
     'Covers CEBL, CFL, CPL, HoopQueens, NSL, MWBA, NPL, CHL, CJHL, PSL, U SPORTS and CCAA colleges.',
-  annotations: annotations('Search Leagues and Teams', false),
+  annotations: annotations('Search Leagues and Teams'),
   inputSchema: searchLeaguesInput,
   outputSchema: searchLeaguesOutput,
 } as const;
@@ -42,10 +42,10 @@ export const getGames = {
     'league_ids, organization_ids, team_ids (all from search_leagues), status and date range; ' +
     'different filters combine with AND, values within one filter with OR. With no dates it ' +
     'returns today and the next 14 days, so pass a past start_date (and order "desc") for ' +
-    'results. With no league, organization or team filter it covers every league except PSL. ' +
+    'results; with only a past end_date it returns the 14 days up to it. With no league, organization or team filter it covers every league except PSL. ' +
     '"partial" with "failed_leagues" means some leagues failed to load; "has_more" means more ' +
     'games matched than "limit". Dates are whole days in "timezone".',
-  annotations: annotations('Get Games', true),
+  annotations: annotations('Get Games'),
   inputSchema: getGamesInput,
   outputSchema: getGamesOutput,
 } as const;
@@ -57,7 +57,7 @@ export const getStandings = {
     'Standings table(s) for one league, one table per conference or division where the league ' +
     'has them. Takes a league id from search_leagues (capabilities.standings must be true). ' +
     'Rows have rank, wins, losses, played, points and league-specific stats.',
-  annotations: annotations('Get Standings', true),
+  annotations: annotations('Get Standings'),
   inputSchema: getStandingsInput,
   outputSchema: getStandingsOutput,
 } as const;
@@ -66,10 +66,10 @@ export const findNextGame = {
   name: 'find_next_game',
   title: 'Find Next Game',
   description:
-    'The next scheduled game for one team, searching up to 365 days ahead. Takes a team id from ' +
+    'The next upcoming scheduled game for one team, searching up to 365 days ahead. Takes a team id from ' +
     'search_leagues. A game that is in progress right now is not returned (use get_games with ' +
     'status "live"). Returns game null when none is scheduled in the window.',
-  annotations: annotations('Find Next Game', true),
+  annotations: annotations('Find Next Game'),
   inputSchema: findNextGameInput,
   outputSchema: findNextGameOutput,
 } as const;

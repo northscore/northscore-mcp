@@ -9,7 +9,7 @@
 
 import { config } from '../config/env.js';
 import { SITE_URL } from '../constants/index.js';
-import { ENTITY_KINDS, type Sport } from '../contract/index.js';
+import { ENTITY_ID_PATTERN, ENTITY_KINDS, type Sport } from '../contract/index.js';
 import { z } from 'zod';
 import { logger } from '../logger.js';
 
@@ -47,7 +47,6 @@ const searchRowsSchema = z.array(z.object({ ...rowFields, kind: z.string(), rank
 const REQUEST_TIMEOUT_MS = 3_000;
 const CACHE_TTL_MS = 15 * 60_000;
 const LOOKUP_CHUNK_SIZE = 100;
-const ID_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
 
 /** Misses are cached too (`null`): `npl` and the CCAA nationals have no entity row. */
 const cache = new Map<string, { info: EntityInfo | null; expiresAt: number }>();
@@ -122,7 +121,7 @@ export async function lookupEntities(ids: Iterable<string>): Promise<Map<string,
   const now = Date.now();
 
   for (const id of new Set(ids)) {
-    if (!ID_PATTERN.test(id)) continue;
+    if (!ENTITY_ID_PATTERN.test(id)) continue;
     const hit = cache.get(id);
     if (hit && hit.expiresAt > now) {
       if (hit.info) found.set(id, hit.info);
