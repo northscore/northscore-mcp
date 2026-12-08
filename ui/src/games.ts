@@ -1,6 +1,6 @@
 import type { FindNextGameOutput, Game, GetGamesOutput } from '../../src/contract/outputs.js';
 import { brandFooter } from './brand.js';
-import { badge, h, type OpenLink } from './dom.js';
+import { badge, card, h, type OpenLink } from './dom.js';
 
 export interface GamesView {
   open: OpenLink;
@@ -12,7 +12,7 @@ export interface GamesView {
 }
 
 /** Games shown before "Show all": an inline card should stay a glance, not a page. */
-export const INLINE_GAMES = 5;
+const INLINE_GAMES = 5;
 const DAY_MS = 86_400_000;
 
 /** A game's start as a local Date; a day-only value ("time to be announced") is that local day. */
@@ -129,10 +129,8 @@ export function renderGames(data: GetGamesOutput, view: GamesView): HTMLElement 
   const title = single?.name ?? 'Games';
 
   if (data.games.length === 0) {
-    return h(
-      'section',
-      { class: 'card' },
-      h('header', null, h('h1', null, title)),
+    return card(
+      title,
       h('p', { class: 'empty' }, 'No games in this date range.'),
       notice(data.partial),
       brandFooter(single?.href, 'Open Northscore', view.open),
@@ -160,10 +158,8 @@ export function renderGames(data: GetGamesOutput, view: GamesView): HTMLElement 
   );
   showAll.addEventListener('click', view.onExpand);
 
-  return h(
-    'section',
-    { class: 'card' },
-    h('header', null, h('h1', null, title)),
+  return card(
+    title,
     list,
     hidden > 0 && showAll,
     hidden === 0 &&
@@ -182,10 +178,8 @@ export function renderNextGame(data: FindNextGameOutput, view: GamesView): HTMLE
       day: 'numeric',
       year: 'numeric',
     });
-    return h(
-      'section',
-      { class: 'card' },
-      h('header', null, h('h1', null, 'Next game')),
+    return card(
+      'Next game',
       h('p', { class: 'empty' }, `No game is scheduled through ${until}.`),
       notice(data.partial),
       brandFooter(null, 'Open Northscore', view.open),

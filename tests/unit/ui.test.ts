@@ -2,7 +2,8 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handleMcp } from '@/handler.js';
 import { clearEntityCache } from '@/services/entities.js';
-import { APP_URI, LOGOS_META_KEY } from '@/ui/resource.js';
+import { LOGOS_META_KEY } from '@/contract/index.js';
+import { APP_URI } from '@/ui/resource.js';
 import { apiGame, entityRow, envelope, json, mockFetch } from '../support/fixtures.js';
 
 async function connect(): Promise<Client> {

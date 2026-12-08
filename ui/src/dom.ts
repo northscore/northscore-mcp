@@ -24,6 +24,11 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
+/** A card: its title, then its content. */
+export function card(title: string, ...children: Child[]): HTMLElement {
+  return h('section', { class: 'card' }, h('header', null, h('h1', null, title)), ...children);
+}
+
 /** Up to three letters standing in for a missing logo. */
 export function monogram(name: string, abbreviation?: string | null): string {
   if (abbreviation) return abbreviation.slice(0, 3).toUpperCase();

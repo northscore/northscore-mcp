@@ -1,6 +1,6 @@
 import type { GetStandingsOutput, StandingsRow } from '../../src/contract/outputs.js';
 import { brandFooter } from './brand.js';
-import { badge, h, link, type OpenLink } from './dom.js';
+import { badge, card, h, link, type OpenLink } from './dom.js';
 
 export interface StandingsView {
   open: OpenLink;
@@ -68,10 +68,8 @@ export function renderStandings(data: GetStandingsOutput, view: StandingsView): 
   const current = tables[view.table] ?? tables[0];
 
   if (!current || current.rows.length === 0) {
-    return h(
-      'section',
-      { class: 'card' },
-      h('header', null, h('h1', null, title)),
+    return card(
+      title,
       h('p', { class: 'empty' }, 'No standings yet.'),
       brandFooter(league.href, 'Open Northscore', view.open),
     );
@@ -128,10 +126,8 @@ export function renderStandings(data: GetStandingsOutput, view: StandingsView): 
     ),
   );
 
-  return h(
-    'section',
-    { class: 'card' },
-    h('header', null, h('h1', null, title)),
+  return card(
+    title,
     tabs,
     h('table', null, h('thead', null, head), h('tbody', null, ...body)),
     brandFooter(league.href, 'Full standings on Northscore', view.open),

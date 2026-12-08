@@ -7,6 +7,7 @@ import {
   findNextGameTool,
   getGamesTool,
   getStandingsTool,
+  LOGOS_META_KEY,
   searchLeaguesTool,
 } from './contract/index.js';
 import {
@@ -17,7 +18,7 @@ import {
   teamLogos,
 } from './services/index.js';
 import { registerTool } from './tools/helpers.js';
-import { APP_URI, LOGOS_META_KEY, registerAppView } from './ui/resource.js';
+import { APP_URI, registerAppView } from './ui/resource.js';
 
 export const SERVER_INFO = {
   name: 'northscore-mcp',

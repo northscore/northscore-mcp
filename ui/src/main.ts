@@ -10,12 +10,10 @@ import type {
   GetGamesOutput,
   GetStandingsOutput,
 } from '../../src/contract/outputs.js';
+import { LOGOS_META_KEY } from '../../src/contract/meta.js';
 import { h } from './dom.js';
 import { renderGames, renderNextGame } from './games.js';
 import { renderStandings } from './standings.js';
-
-/** Result `_meta` key holding team logo URLs by entity id (see src/ui/resource.ts). */
-const LOGOS_META_KEY = 'ca.northscore/logos';
 
 type Result =
   | { kind: 'games'; data: GetGamesOutput }
@@ -55,12 +53,12 @@ function expand(): void {
 
 function view(): HTMLElement {
   if (!result) return h('p', { class: 'empty' }, 'Loading…');
-  const { locale } = context;
+  const games = { open, logos, locale: context.locale, expanded, onExpand: expand };
   switch (result.kind) {
     case 'games':
-      return renderGames(result.data, { open, logos, locale, expanded, onExpand: expand });
+      return renderGames(result.data, games);
     case 'next':
-      return renderNextGame(result.data, { open, logos, locale, expanded, onExpand: expand });
+      return renderNextGame(result.data, games);
     case 'standings':
       return renderStandings(result.data, {
         open,

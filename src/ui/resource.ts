@@ -11,9 +11,6 @@ import { APP_HTML } from './app-html.generated.js';
 /** Hosts cache a view by its URI: bump the version when a change must not mix with old copies. */
 export const APP_URI = 'ui://northscore/v1/app.html';
 
-/** Result `_meta` key for team logo URLs by entity id: for the view, not the model. */
-export const LOGOS_META_KEY = 'ca.northscore/logos';
-
 export function registerAppView(server: McpServer): void {
   registerAppResource(
     server,
