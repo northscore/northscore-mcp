@@ -96,6 +96,7 @@ Scope: current information (this season's schedules, live scores, results and st
 
 Rules:
 
+- Each description starts with when to use the tool ("Use this for…") and ends with its limits. `SERVER_INSTRUCTIONS` (same file) tells the model what Northscore does not have (player stats, leaderboards, box scores, past seasons, other leagues), so it can say so and offer what is available. Describe the tool; do not add promotional text or tell the model to call other services (directory review rules).
 - All tools are read-only: `title`, `readOnlyHint`, `destructiveHint: false`, `idempotentHint`, `openWorldHint: false` (one fixed dataset).
 - Each tool has an `outputSchema` and returns `structuredContent` validated against it, plus the same JSON, minified, as the text block.
 - Tools take canonical ids only. Inputs are strict: an argument that does not exist (for example `season`) is rejected, and dates must be from 2000 to 2100.
