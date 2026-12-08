@@ -96,7 +96,8 @@ Scope: current information (this season's schedules, live scores, results and st
 
 Rules:
 
-- Each description starts with when to use the tool ("Use this for…") and ends with its limits. `SERVER_INSTRUCTIONS` (same file) tells the model what Northscore does not have (player stats, leaderboards, box scores, past seasons, other leagues), so it can say so and offer what is available. Describe the tool; do not add promotional text or tell the model to call other services (directory review rules).
+- Each description starts with what the tool is for ("Use this for…" or "Use this to…") and states its own limits. `SERVER_INSTRUCTIONS` (same file) says once what is true of every tool: the id rule, and what Northscore does not have (player stats, leaderboards, box scores, past seasons, other leagues), so the model can say so and offer what is available. Describe the tool. Do not add promotional text, broad triggers ("whenever the user…") or orders to call other services: the directories reject them.
+- `get_standings` `group` applies to the current season only.
 - All tools are read-only: `title`, `readOnlyHint`, `destructiveHint: false`, `idempotentHint`, `openWorldHint: false` (one fixed dataset).
 - Each tool has an `outputSchema` and returns `structuredContent` validated against it, plus the same JSON, minified, as the text block.
 - Tools take canonical ids only. Inputs are strict: an argument that does not exist (for example `season`) is rejected, and dates must be from 2000 to 2100.
@@ -124,7 +125,7 @@ Standings: the requested league id is stamped on the output, because the API's o
   index.ts     - local entry: stdio
   /types       - API types (generated.ts is generated from OpenAPI)
   /ui          - resource.ts registers the MCP Apps view (app-html.generated.ts is built)
-/ui            - the view's source (main.ts, games.ts, standings.ts, dom.ts, styles.css)
+/ui            - the view's source (main.ts, games.ts, standings.ts, dom.ts, brand.ts, styles.css)
 /api           - Vercel functions (mcp.ts, health.ts): thin wrappers around src/handler.ts
 ```
 
@@ -139,7 +140,7 @@ Built on the open MCP Apps standard with `@modelcontextprotocol/ext-apps` 2.x. H
 - **Build**: `pnpm build:ui` bundles it into one HTML file (vite and `vite-plugin-singlefile`), then `scripts/embed-ui.mjs` writes `src/ui/app-html.generated.ts` (git-ignored) so the server needs no file access. `build`, `type-check` and `test` run it first; so does Vercel.
 - **Look**: use the host's colours and font (its CSS variables, light and dark). Northscore lime only as a small mark and the focus ring. Red means live.
 - **Logos**: team logo URLs for games go in the result's `_meta` (`ca.northscore/logos`), which the view reads and the model does not. The resource's CSP allows images from `https://northscore.ca` only. The view makes no network calls.
-- **Links** go through the host (`openLink`) to northscore.ca pages.
+- **Links** go through the host (`openLink`) to northscore.ca pages. The view only uses links and logos that are `https://northscore.ca` addresses.
 - **Breaking view changes**: bump the version in `APP_URI` (`src/ui/resource.ts`), because hosts cache a view by its URI.
 
 Test a UI change in a real host before merging: a Vercel preview URL added as a custom connector in Claude, or the `basic-host` example in the ext-apps repo. Branding design file: see `CLAUDE.local.md`.

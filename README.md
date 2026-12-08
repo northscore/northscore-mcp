@@ -6,8 +6,8 @@ MCP server for Canadian sports data from [Northscore](https://northscore.ca). It
 
 Hosted server: `https://mcp.northscore.ca/mcp`
 
-- **Claude** (web and desktop): Settings, Connectors, add a custom connector, paste the URL.
-- **ChatGPT**: Settings, Connectors, add the URL as a custom connector (developer mode).
+- **Claude** (web and desktop): Customize, Connectors, Add, Add custom connector, then paste the URL. On Team and Enterprise plans an owner adds it first. [Claude's guide](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp)
+- **ChatGPT**: add a custom MCP server with a public endpoint and enter the URL. Your plan or workspace may restrict this. [OpenAI's guide](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt)
 - **Other MCP clients**: use the URL as a Streamable HTTP server.
 
 In hosts that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), games, standings and the next game also show as an interactive card. Other hosts get the same data as text.
