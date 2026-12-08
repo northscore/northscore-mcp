@@ -24,7 +24,7 @@ import { APP_URI, registerAppView } from './ui/resource.js';
 export const SERVER_INFO = {
   name: 'northscore-mcp',
   title: 'Northscore',
-  version: '0.0.1',
+  version: '1.0.0',
 } as const;
 
 export function createServer(): McpServer {

@@ -53,7 +53,9 @@ export function resolveWindow(
   const today = todayIn(timezone, now);
   const start =
     start_date ?? (end_date && end_date < today ? addDays(end_date, -DEFAULT_WINDOW_DAYS) : today);
-  const end = end_date ?? addDays(start, DEFAULT_WINDOW_DAYS);
+  // A past start with no end runs to today, so "results since X" includes the newest games
+  const windowEnd = addDays(start, DEFAULT_WINDOW_DAYS);
+  const end = end_date ?? (windowEnd > today ? windowEnd : today);
   const problem = dateRangeError(start, end);
   if (problem) throw new ToolError(problem);
   return { start_date: start, end_date: end };

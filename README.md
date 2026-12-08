@@ -1,6 +1,6 @@
 # Northscore MCP
 
-MCP server for Canadian sports data from [Northscore](https://northscore.ca). It gives AI assistants schedules, live scores, results and standings for the current season. It is public and needs no login.
+The official MCP server for Canadian sports data from [Northscore](https://northscore.ca). It gives AI assistants schedules, live scores, results and standings for the current season. It is live in production, public, and needs no login.
 
 ## Connect
 

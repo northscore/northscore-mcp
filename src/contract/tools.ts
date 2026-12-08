@@ -69,8 +69,8 @@ export const getGamesTool = {
     'broadcasts where known. ' +
     'Filter by sport, league_ids, organization_ids and team_ids (ids from search_leagues), ' +
     'status and date range; different filters combine with AND, values within one filter with ' +
-    'OR. With no dates it returns today and the next 14 days, so for results pass a past ' +
-    'start_date and order "desc". With no league, organization or team filter it covers every ' +
+    'OR. With no dates it returns today and the next 14 days. For recent results pass a past ' +
+    'start_date and order "desc": the range then runs to today. With no league, organization or team filter it covers every ' +
     'league except PSL. "has_more" means more games matched than "limit". ' +
     'Scores are team totals only.',
   annotations: annotations('Get Games'),
