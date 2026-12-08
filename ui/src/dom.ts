@@ -1,5 +1,12 @@
 type Child = Node | string | number | null | undefined | false;
 
+export const SITE_URL = 'https://northscore.ca';
+
+/** The URL when it is a northscore.ca address, otherwise null: results are not trusted blindly. */
+export function siteUrl(url: string | null | undefined): string | null {
+  return url && URL.canParse(url) && new URL(url).origin === SITE_URL ? url : null;
+}
+
 /** Build an element. Text always goes in as text nodes, never as HTML. */
 export function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -36,8 +43,9 @@ export function badge(
     { class: 'badge', 'aria-hidden': 'true' },
     monogram(name, abbreviation),
   );
-  if (!logoUrl) return letters;
-  const image = h('img', { class: 'badge', src: logoUrl, alt: '', loading: 'lazy' });
+  const src = siteUrl(logoUrl);
+  if (!src) return letters;
+  const image = h('img', { class: 'badge', src, alt: '', loading: 'lazy' });
   image.addEventListener('error', () => image.replaceWith(letters), { once: true });
   return image;
 }
@@ -51,11 +59,12 @@ export function link(
   attrs: Record<string, string | undefined> | null,
   ...children: Child[]
 ): HTMLElement {
-  if (!href) return h('span', attrs, ...children);
-  const anchor = h('a', { ...attrs, href, target: '_blank', rel: 'noopener' }, ...children);
+  const url = siteUrl(href);
+  if (!url) return h('span', attrs, ...children);
+  const anchor = h('a', { ...attrs, href: url, target: '_blank', rel: 'noopener' }, ...children);
   anchor.addEventListener('click', (event) => {
     event.preventDefault();
-    open(href);
+    open(url);
   });
   return anchor;
 }

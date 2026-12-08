@@ -73,6 +73,7 @@ export function renderStandings(data: GetStandingsOutput, view: StandingsView): 
       { class: 'card' },
       h('header', null, h('h1', null, title)),
       h('p', { class: 'empty' }, 'No standings yet.'),
+      brandFooter(league.href, 'Open Northscore', view.open),
     );
   }
 
@@ -84,7 +85,12 @@ export function renderStandings(data: GetStandingsOutput, view: StandingsView): 
       ...tables.map((table, index) => {
         const tab = h(
           'button',
-          { type: 'button', class: 'tab', 'aria-pressed': String(table === current) },
+          {
+            type: 'button',
+            class: 'tab',
+            'aria-pressed': String(table === current),
+            'data-focus': `tab-${index}`,
+          },
           table.title ?? `Table ${index + 1}`,
         );
         tab.addEventListener('click', () => view.onTable(index));

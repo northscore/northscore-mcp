@@ -1,8 +1,6 @@
-import { h, link, type OpenLink } from './dom.js';
+import { SITE_URL, h, link, type OpenLink } from './dom.js';
 import markOnDark from './assets/ns-mark-on-dark.png';
 import markOnLight from './assets/ns-mark-on-light.png';
-
-const SITE_URL = 'https://northscore.ca';
 
 /** The card's footer: the Northscore mark and a link to the matching page on northscore.ca. */
 export function brandFooter(href: string | null | undefined, label: string, open: OpenLink) {

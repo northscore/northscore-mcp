@@ -42,7 +42,7 @@ function classify(content: unknown): Result | null {
 }
 
 function open(url: string): void {
-  app.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener'));
+  app.openLink({ url }).catch(() => undefined);
 }
 
 function expand(): void {
@@ -76,12 +76,21 @@ function view(): HTMLElement {
 }
 
 function render(): void {
+  // Redrawing replaces the buttons, so put keyboard focus back on the one that was pressed
+  const focused = (document.activeElement as HTMLElement | null)?.dataset.focus;
   root.replaceChildren(view());
+  if (focused) root.querySelector<HTMLElement>(`[data-focus="${focused}"]`)?.focus();
 }
 
 function applyContext(next: McpUiHostContext): void {
   const wasFullscreen = context.displayMode === 'fullscreen';
   context = { ...context, ...next };
+  // A locale the browser cannot use would make every date throw
+  try {
+    Intl.DateTimeFormat.supportedLocalesOf(context.locale ?? []);
+  } catch {
+    delete context.locale;
+  }
   if (next.theme) applyDocumentTheme(next.theme);
   if (next.styles?.variables) applyHostStyleVariables(next.styles.variables);
   if (next.styles?.css?.fonts) applyHostFonts(next.styles.css.fonts);
