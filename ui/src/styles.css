@@ -1,5 +1,5 @@
 /* The view takes the host's colours and font, so it reads as part of the conversation.
-   Northscore's lime is kept for one small mark and the focus ring; red means live. */
+   The Northscore mark sits in the footer; red means live. */
 :root {
   color-scheme: light dark;
   --bg: var(--color-background-primary, light-dark(#ffffff, #1f1f1e));
@@ -8,8 +8,6 @@
   --muted: var(--color-text-secondary, light-dark(#5f5e5a, #b4b2a9));
   --line: var(--color-border-primary, light-dark(#e3e1da, #3c3c39));
   --radius: var(--border-radius-md, 10px);
-  --lime: #dcfe34;
-  --lime-ink: #000300;
   --live: #dc2626;
   --focus: light-dark(#4d6200, #dcfe34);
 }
@@ -161,6 +159,7 @@ img.badge {
 }
 .status {
   min-width: 76px;
+  max-width: 116px;
   padding-left: 12px;
   border-left: 1px solid var(--line);
   display: flex;
@@ -294,6 +293,27 @@ a.club-link:hover .name {
   clip-path: inset(50%);
 }
 
+/* Narrow cards (phones): long names take two lines, and standings drop GP to make room. */
+@media (max-width: 420px) {
+  .team .name,
+  .club-link .name {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  th,
+  td {
+    padding-inline: 4px;
+  }
+  /* third cell of every row is GP */
+  tr > :nth-child(3) {
+    display: none;
+  }
+}
+
 footer {
   padding-top: 2px;
 }
@@ -311,10 +331,25 @@ a.more:hover {
   color: var(--ink);
 }
 .mark {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  background: var(--lime);
-  box-shadow: inset 0 0 0 1px rgb(0 3 0 / 0.25);
-  transform: skewX(-12deg);
+  width: 33px;
+  height: 14px;
+  object-fit: contain;
+  flex: none;
+}
+.mark.on-dark {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .mark.on-dark {
+    display: inline;
+  }
+  :root:not([data-theme='light']) .mark.on-light {
+    display: none;
+  }
+}
+:root[data-theme='dark'] .mark.on-dark {
+  display: inline;
+}
+:root[data-theme='dark'] .mark.on-light {
+  display: none;
 }

@@ -1,4 +1,5 @@
 import type { GetStandingsOutput, StandingsRow } from '../../src/contract/outputs.js';
+import { brandFooter } from './brand.js';
 import { badge, h, link, type OpenLink } from './dom.js';
 
 export interface StandingsView {
@@ -127,16 +128,6 @@ export function renderStandings(data: GetStandingsOutput, view: StandingsView): 
     h('header', null, h('h1', null, title)),
     tabs,
     h('table', null, h('thead', null, head), h('tbody', null, ...body)),
-    h(
-      'footer',
-      null,
-      link(
-        league.href ?? 'https://northscore.ca',
-        view.open,
-        { class: 'more' },
-        h('span', { class: 'mark', 'aria-hidden': 'true' }),
-        'Full standings on Northscore',
-      ),
-    ),
+    brandFooter(league.href, 'Full standings on Northscore', view.open),
   );
 }

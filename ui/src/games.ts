@@ -1,5 +1,6 @@
 import type { FindNextGameOutput, Game, GetGamesOutput } from '../../src/contract/outputs.js';
-import { badge, h, link, type OpenLink } from './dom.js';
+import { brandFooter } from './brand.js';
+import { badge, h, type OpenLink } from './dom.js';
 
 export interface GamesView {
   open: OpenLink;
@@ -12,7 +13,6 @@ export interface GamesView {
 
 /** Games shown before "Show all": an inline card should stay a glance, not a page. */
 export const INLINE_GAMES = 5;
-const SITE_URL = 'https://northscore.ca';
 const DAY_MS = 86_400_000;
 
 /** A game's start as a local Date; a day-only value ("time to be announced") is that local day. */
@@ -116,20 +116,6 @@ function gameCard(game: Game, leagueName: string | null, view: GamesView): HTMLE
   );
 }
 
-function footer(href: string | null | undefined, label: string, open: OpenLink): HTMLElement {
-  return h(
-    'footer',
-    null,
-    link(
-      href ?? SITE_URL,
-      open,
-      { class: 'more' },
-      h('span', { class: 'mark', 'aria-hidden': 'true' }),
-      label,
-    ),
-  );
-}
-
 function notice(partial: boolean): HTMLElement | false {
   return (
     partial &&
@@ -149,7 +135,7 @@ export function renderGames(data: GetGamesOutput, view: GamesView): HTMLElement 
       h('header', null, h('h1', null, title)),
       h('p', { class: 'empty' }, 'No games in this date range.'),
       notice(data.partial),
-      footer(single?.href, 'Open Northscore', view.open),
+      brandFooter(single?.href, 'Open Northscore', view.open),
     );
   }
 
@@ -184,7 +170,7 @@ export function renderGames(data: GetGamesOutput, view: GamesView): HTMLElement 
       data.has_more &&
       h('p', { class: 'notice' }, 'More games match. Ask for a narrower range to see them.'),
     notice(data.partial),
-    footer(single?.href, single ? `${title} on Northscore` : 'Open Northscore', view.open),
+    brandFooter(single?.href, single ? `${title} on Northscore` : 'Open Northscore', view.open),
   );
 }
 
@@ -202,7 +188,7 @@ export function renderNextGame(data: FindNextGameOutput, view: GamesView): HTMLE
       h('header', null, h('h1', null, 'Next game')),
       h('p', { class: 'empty' }, `No game is scheduled through ${until}.`),
       notice(data.partial),
-      footer(null, 'Open Northscore', view.open),
+      brandFooter(null, 'Open Northscore', view.open),
     );
   }
   const league = data.leagues[game.league_entity_id];
@@ -216,7 +202,7 @@ export function renderNextGame(data: FindNextGameOutput, view: GamesView): HTMLE
       h('span', { class: 'when' }, dayLabel(startOf(game), view.locale)),
     ),
     h('ul', { class: 'games' }, gameCard(game, league?.name ?? null, view)),
-    footer(
+    brandFooter(
       league?.href,
       league?.name ? `${league.name} on Northscore` : 'Open Northscore',
       view.open,
