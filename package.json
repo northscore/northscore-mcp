@@ -1,7 +1,7 @@
 {
   "name": "northscore-mcp",
   "version": "0.0.1",
-  "description": "MCP server for Canadian sports statistics via the Northscore API",
+  "description": "MCP server for Canadian sports schedules, live scores, results and standings, from Northscore",
   "type": "module",
   "exports": {
     "./contract": {
@@ -29,7 +29,7 @@
     "mcp",
     "server"
   ],
-  "author": "OJ Adeyemi",
+  "author": "Northscore Inc.",
   "license": "UNLICENSED",
   "packageManager": "pnpm@10.30.1",
   "engines": {
