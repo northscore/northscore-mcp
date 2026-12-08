@@ -27,3 +27,6 @@ Thumbs.db
 
 .claude/
 CLAUDE.local.md
+# Built view (pnpm build:ui)
+ui/dist/
+src/ui/app-html.generated.ts

@@ -9,9 +9,9 @@
 - **MCP server** (tools) → works in Claude Desktop and any MCP client (stdio or HTTP).
 - **MCP App** (tools + UI) → renders interactive cards in ChatGPT, Claude web, and other MCP-Apps hosts (UI is progressive enhancement; tools always work even where UI is not supported).
 
-**Status (what the code does today)**: 4 read-only tools (`search_leagues`, `get_games`, `get_standings`, `find_next_game`) over all league families. Two entry points: stdio for local clients (`src/index.ts`) and a web-standard handler for Vercel (`src/handler.ts`, deployed through `api/`), public with no login. Types are generated from the API's OpenAPI spec. Every result carries canonical entity ids and northscore.ca links where known. On MCP SDK v2: serves both the 2026-07-28 (stateless) and 2025-era protocols.
+**Status (what the code does today)**: 4 read-only tools (`search_leagues`, `get_games`, `get_standings`, `find_next_game`) over all league families. Two entry points: stdio for local clients (`src/index.ts`) and a web-standard handler for Vercel (`src/handler.ts`, deployed through `api/`), public with no login. Games, standings and the next game also draw as an interactive card in hosts that support MCP Apps (`ui/`, one view). Types are generated from the API's OpenAPI spec. Every result carries canonical entity ids and northscore.ca links where known. On MCP SDK v2: serves both the 2026-07-28 (stateless) and 2025-era protocols.
 
-**Still to do** (see [Target design](#target-design)): MCP Apps UI (#16), WebMCP on the website (northscore-web #251), registry and "Use with AI" page (#28), optional sign-in (#25).
+**Still to do** (see [Target design](#target-design)): WebMCP on the website (northscore-web #251), registry and "Use with AI" page (#28), optional sign-in (#25).
 
 **Before any MCP, MCP Apps or WebMCP work, read the current official docs first.** These move fast and no skills are kept in this repo, because local copies went stale within months. Fetch what the task needs:
 
@@ -44,7 +44,7 @@ PRD: `northscore/northscore-web` → `docs/prd/NORTHSCORE_MCP.md`. One sports-da
 1. API: unified games endpoint with filters (northscore-api #130, #131). Done.
 2. Tools: 7 → 4 (#27). Done.
 3. Hosting: Vercel (#13), with rate limiting and caching (#10). Done.
-4. UI: MCP Apps cards (#16).
+4. UI: MCP Apps cards (#16). Done.
 5. WebMCP in the website repo (northscore-web #251).
 6. Optional sign-in (#25), only when a per-user feature needs it.
 
@@ -201,7 +201,8 @@ Standings: `src/constants/leagues.ts` holds every league id (80), its sport and 
   cache.ts     - short cache for upstream reads (Vercel runtime cache)
   index.ts     - local entry: stdio
   /types       - API types (generated.ts is generated from OpenAPI)
-  /ui          - MCP App UI components (added during UI phase)
+  /ui          - resource.ts registers the MCP Apps view (app-html.generated.ts is built)
+/ui            - the view's source (main.ts, games.ts, standings.ts, dom.ts, styles.css)
 /api           - Vercel functions (mcp.ts, health.ts): two-line wrappers around src/handler.ts
 ```
 
@@ -209,13 +210,21 @@ The `contract` folder is exported as `northscore-mcp/contract` (package `exports
 
 ---
 
-## UI Components (3, for the App phase)
+## UI (MCP Apps)
 
-Not built yet. Built on the **open MCP Apps standard** (`@modelcontextprotocol/ext-apps` 2.x, which works with SDK v2): `ui://` resources served via `registerAppResource`, tools linked via `_meta.ui.resourceUri`, UI in a sandboxed iframe talking `ui/*` JSON-RPC over postMessage. ChatGPT implements this same standard — `_meta["openai/outputTemplate"]` is a compatibility alias for older apps. Use `window.openai` extras only behind feature detection. Each card is a single-file bundle (vite + `vite-plugin-singlefile`) and links to the matching northscore.ca page.
+Built on the open MCP Apps standard with `@modelcontextprotocol/ext-apps` 2.x. Hosts without support ignore it; the tools answer the same either way.
 
-1. **Scoreboard** — games from `get_games`. Highest impact. Compact inline cards (league, teams, score/status, date and time, venue, broadcast); "Show more" expands to fullscreen.
-2. **Standings table** — from `get_standings`. Inline scrollable table (Team | W | L | Pts, optional conference/division).
-3. **Schedule** — upcoming games from `get_games`, with date, league and team filters.
+- **One view, three tools.** `get_games`, `get_standings` and `find_next_game` each link to `ui://northscore/v1/app.html` through `_meta.ui.resourceUri` (a tool links to one resource, so scoreboard and schedule are the same games card). `search_leagues` has no card. The view reads the result's `structuredContent` and picks what to draw from its shape.
+- **Source** is `ui/` (plain TypeScript and CSS, no framework): `main.ts` connects to the host, `games.ts` and `standings.ts` build the cards, `dom.ts` builds elements with text nodes only (never HTML strings).
+- **Build**: `pnpm build:ui` bundles it into one HTML file with vite and `vite-plugin-singlefile`, then `scripts/embed-ui.mjs` writes it to `src/ui/app-html.generated.ts` (git-ignored) so the server needs no file access. `pnpm build`, `type-check` and `test` run it first; Vercel runs it as the build command.
+- **Look**: the host's colours and font (its CSS variables, light and dark), so the card reads as part of the conversation. Northscore lime only as a small mark and the focus ring; red means live.
+- **Games card**: away over home, score and status on the right, grouped by day in the reader's own time zone, 5 games inline then "Show all" (asks the host for fullscreen where offered).
+- **Standings card**: GP, W, L and one or two key columns; a pill per conference or division.
+- **Logos**: team logo URLs for games go in the result's `_meta` (`ca.northscore/logos`), which the view reads and the model does not. The resource's CSP allows images from `https://northscore.ca` only; the view makes no network calls.
+- **Links** go through the host (`openLink`), to the league or team page on northscore.ca.
+- **Changing the view in a way old copies cannot handle**: bump the version in `APP_URI` (`src/ui/resource.ts`), because hosts cache a view by its URI.
+
+Test a change in a real host before merging: a Vercel preview URL added as a custom connector in Claude, or the `basic-host` example in the ext-apps repo.
 
 ---
 
@@ -224,7 +233,8 @@ Not built yet. Built on the **open MCP Apps standard** (`@modelcontextprotocol/e
 ```bash
 pnpm install
 pnpm dev          # hot reload (stdio)
-pnpm build        # tsc
+pnpm build        # view, then tsc
+pnpm build:ui     # bundle ui/ into src/ui/app-html.generated.ts
 pnpm start        # run compiled
 pnpm type-check
 pnpm lint
@@ -241,7 +251,7 @@ CI: `.github/workflows/api-types-drift.yml` regenerates types from production we
 
 ## Deployment
 
-- **Vercel**, its own project in the Northscore team, linked to this repo: pushes to `main` deploy to production (`mcp.northscore.ca`), other branches get preview URLs. No build step: Vercel compiles `api/*.ts`.
+- **Vercel**, its own project in the Northscore team, linked to this repo: pushes to `main` deploy to production (`mcp.northscore.ca`), other branches get preview URLs. The build command is `pnpm build:ui` (the view); Vercel compiles `api/*.ts` itself.
 - Endpoints: `POST /mcp` (Streamable HTTP, stateless) and `GET /health`.
 - Environment variables (set in the Vercel project, never in the repo): `NORTHSCORE_STATS_API_KEY` (secret), `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (public values; without them search is off). `NORTHSCORE_API_BASE_URL` can be omitted (defaults to production).
 - Firewall: one rate limit rule on `/mcp`, keyed by IP. Keep it generous, because Claude and ChatGPT call from shared addresses. No bot challenge on `/mcp`.

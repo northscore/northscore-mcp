@@ -40,6 +40,6 @@
     /* Completeness */
     "skipLibCheck": true
   },
-  "include": ["src/**/*", "api/**/*", "tests/**/*"],
-  "exclude": ["node_modules", "dist"]
+  "include": ["src/**/*", "api/**/*", "tests/**/*", "ui/**/*"],
+  "exclude": ["node_modules", "dist", "ui/dist"]
 }

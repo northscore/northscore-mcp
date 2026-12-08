@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "",
+  "buildCommand": "pnpm build:ui",
   "outputDirectory": "public",
   "regions": ["iad1"],
   "functions": {

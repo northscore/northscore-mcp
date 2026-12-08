@@ -9,8 +9,15 @@ import {
   getStandingsTool,
   searchLeaguesTool,
 } from './contract/index.js';
-import { findNextGame, getGames, getStandings, searchLeagues } from './services/index.js';
+import {
+  findNextGame,
+  getGames,
+  getStandings,
+  searchLeagues,
+  teamLogos,
+} from './services/index.js';
 import { registerTool } from './tools/helpers.js';
+import { APP_URI, LOGOS_META_KEY, registerAppView } from './ui/resource.js';
 
 export const SERVER_INFO = {
   name: 'northscore-mcp',
@@ -35,9 +42,17 @@ export function createServer(): McpServer {
 
   // Registration order is the tools/list order
   registerTool(server, searchLeaguesTool, searchLeagues);
-  registerTool(server, getGamesTool, getGames);
-  registerTool(server, getStandingsTool, getStandings);
-  registerTool(server, findNextGameTool, findNextGame);
+  // Games, standings and the next game also draw as a card in hosts with MCP Apps support
+  registerTool(server, getGamesTool, getGames, {
+    resourceUri: APP_URI,
+    meta: async ({ games }) => ({ [LOGOS_META_KEY]: await teamLogos(games) }),
+  });
+  registerTool(server, getStandingsTool, getStandings, { resourceUri: APP_URI });
+  registerTool(server, findNextGameTool, findNextGame, {
+    resourceUri: APP_URI,
+    meta: async ({ game }) => ({ [LOGOS_META_KEY]: await teamLogos(game ? [game] : []) }),
+  });
+  registerAppView(server);
 
   return server;
 }

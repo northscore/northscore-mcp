@@ -77,6 +77,8 @@ export function compactGame(game: ApiGame): Game {
   const scored = state === 'live' || state === 'final';
   const statusText = game.status_text ?? (detail ? game.status : null);
   const competition = game.competition && COMPETITIONS[game.competition];
+  // Some feeds send a placeholder where the venue is not known
+  const venue = game.venue && !/^(unknown|tbd|tba)$/i.test(game.venue.trim()) ? game.venue : null;
 
   return {
     id: game.id,
@@ -88,7 +90,7 @@ export function compactGame(game: ApiGame): Game {
     state,
     ...(statusText && { status_text: statusText }),
     ...(competition && { competition }),
-    ...(game.venue && { venue: game.venue }),
+    ...(venue && { venue }),
     ...(game.broadcast?.length && { broadcasts: game.broadcast }),
     home: compactTeam(game.home_team, scored),
     away: compactTeam(game.away_team, scored),
@@ -135,6 +137,17 @@ export async function getGames(input: GetGamesInput): Promise<GetGamesOutput> {
     ...page,
     leagues: await leaguesOf(page.games),
   };
+}
+
+/** Logo URL of every team in `games` that has one, by entity id. For the view, not the model. */
+export async function teamLogos(games: Game[]): Promise<Record<string, string>> {
+  const ids = games
+    .flatMap(({ home, away }) => [home.entity_id, away.entity_id])
+    .filter((id) => id !== null);
+  const entities = await lookupEntities(ids);
+  return Object.fromEntries(
+    [...entities].flatMap(([id, entity]) => (entity.logoUrl ? [[id, entity.logoUrl]] : [])),
+  );
 }
 
 /** A feed can leave a played game "scheduled" for a while; one that started this long ago is not next. */
