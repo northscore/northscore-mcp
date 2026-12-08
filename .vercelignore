@@ -2,6 +2,6 @@
 .env*
 CLAUDE.local.md
 .claude
-tests
-dist
-assets
+/tests
+/dist
+/assets

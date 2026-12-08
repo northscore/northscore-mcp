@@ -64,6 +64,7 @@ describe('compactGame', () => {
     expect(game).toMatchObject({ competition: 'Playoffs', venue: 'BMO Field', time_tbd: true });
     expect(game).not.toHaveProperty('broadcasts');
     expect(compactGame(apiGame({ competition: 'REGULAR' }))).not.toHaveProperty('competition');
+    expect(compactGame(apiGame({ venue: 'Unknown' }))).not.toHaveProperty('venue');
   });
 });
 

@@ -2,6 +2,7 @@
  * Shared helpers for MCP tool implementations.
  */
 
+import { registerAppTool } from '@modelcontextprotocol/ext-apps/server';
 import type {
   CallToolResult,
   McpServer,
@@ -18,7 +19,10 @@ import { NorthscoreApiClientError } from '../services/index.js';
  * Successful result: the data as `structuredContent`, and the same JSON (minified) as text
  * for clients that only read `content`, as the spec asks.
  */
-export function successResult(data: Record<string, unknown>): CallToolResult {
+export function successResult(
+  data: Record<string, unknown>,
+  meta?: Record<string, unknown>,
+): CallToolResult {
   const text = JSON.stringify(data);
   // Safety net: refuse an oversized result rather than silently cutting it
   if (text.length > CHARACTER_LIMIT) {
@@ -28,7 +32,11 @@ export function successResult(data: Record<string, unknown>): CallToolResult {
       ),
     );
   }
-  return { content: [{ type: 'text', text }], structuredContent: data };
+  return {
+    content: [{ type: 'text', text }],
+    structuredContent: data,
+    ...(meta && { _meta: meta }),
+  };
 }
 
 const validationErrorsSchema = z.array(
@@ -94,6 +102,13 @@ interface ToolContract<Input extends z.ZodType, Output extends z.ZodType<Record<
   outputSchema: Output;
 }
 
+interface ViewOptions<Output> {
+  /** `ui://` resource that draws this tool's result in hosts with MCP Apps support */
+  resourceUri: string;
+  /** Extra data for the view only; it goes in the result's `_meta`, which the model does not read */
+  meta?: (output: Output) => Promise<Record<string, unknown>>;
+}
+
 /** Register a contract tool: `run` returns the structured result, or throws for an error result. */
 export function registerTool<
   Input extends z.ZodType,
@@ -102,14 +117,26 @@ export function registerTool<
   server: McpServer,
   { name, ...config }: ToolContract<Input, Output>,
   run: (input: z.output<Input>) => Promise<z.output<Output>>,
+  view?: ViewOptions<z.output<Output>>,
 ): void {
   const handler = async (input: z.output<Input>): Promise<CallToolResult> => {
     try {
-      return successResult(await run(input));
+      const output = await run(input);
+      return successResult(output, await view?.meta?.(output));
     } catch (error) {
       return errorResult(error);
     }
   };
   // The SDK's callback type cannot be resolved for a generic schema; `run` carries the real types
-  server.registerTool(name, config, handler as ToolCallback<Input>);
+  const callback = handler as ToolCallback<Input>;
+  if (!view) {
+    server.registerTool(name, config, callback);
+    return;
+  }
+  registerAppTool(
+    server,
+    name,
+    { ...config, _meta: { ui: { resourceUri: view.resourceUri } } },
+    callback,
+  );
 }

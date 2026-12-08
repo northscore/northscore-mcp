@@ -3,7 +3,7 @@ import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  { ignores: ['src/types/generated.ts', 'dist/**'] },
+  { ignores: ['src/types/generated.ts', 'src/ui/app-html.generated.ts', 'dist/**', 'ui/dist/**'] },
   eslint.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   {
@@ -15,7 +15,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['src/**/*.ts', 'api/**/*.ts'],
+    files: ['src/**/*.ts', 'api/**/*.ts', 'ui/**/*.ts'],
     rules: {
       '@typescript-eslint/explicit-function-return-type': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
