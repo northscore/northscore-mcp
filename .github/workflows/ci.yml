@@ -1,0 +1,44 @@
+name: CI
+
+# Every pull request must pass the `test` job before merge. No secrets are
+# needed: unit tests mock the network and set their own environment.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+
+      - run: pnpm format:check
+
+      # Build the view once; type-check and tests need it, so call tsc and vitest directly
+      - run: pnpm build:ui
+
+      - run: pnpm exec tsc --noEmit
+
+      - run: pnpm exec vitest run
