@@ -12,14 +12,13 @@
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "dev": "tsx watch src/index.ts",
-    "dev:http": "MCP_TRANSPORT=http tsx watch src/index.ts",
     "start": "node dist/index.js",
     "gen:types": "openapi-typescript ${NORTHSCORE_API_BASE_URL:-http://localhost:8080/api/v1}/openapi.json -o src/types/generated.ts",
     "inspect": "npx -y @modelcontextprotocol/inspector tsx src/index.ts",
     "inspect:cli": "npx -y @modelcontextprotocol/inspector --cli tsx src/index.ts",
     "type-check": "tsc --noEmit",
-    "lint": "eslint src",
-    "format": "prettier --write src",
+    "lint": "eslint src api",
+    "format": "prettier --write src api tests",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:integration": "tsx tests/integration/api.test.ts"
@@ -32,20 +31,16 @@
   "license": "UNLICENSED",
   "packageManager": "pnpm@10.30.1",
   "engines": {
-    "node": ">=22.17.0"
+    "node": ">=22.17.0 <25"
   },
   "dependencies": {
-    "@modelcontextprotocol/express": "^2.0.2",
-    "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.4.0",
-    "express": "^5.3.0",
-    "jose": "^6.3.0",
+    "@vercel/functions": "^3.12.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@modelcontextprotocol/client": "^2.4.0",
-    "@types/express": "^5.0.6",
     "@types/node": "^22.20.7",
     "eslint": "^10.16.0",
     "openapi-typescript": "^7.13.0",

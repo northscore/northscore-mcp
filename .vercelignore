@@ -1,0 +1,7 @@
+# Never upload local secrets or anything the functions do not need
+.env*
+CLAUDE.local.md
+.claude
+tests
+dist
+assets

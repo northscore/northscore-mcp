@@ -2,7 +2,7 @@
  * Games service: `GET /games` projected into compact, link-enriched games.
  */
 
-import { GAMES_TIMEOUT_MS } from '../constants/index.js';
+import { GAMES_CACHE_SECONDS, GAMES_TIMEOUT_MS } from '../constants/index.js';
 import {
   DEFAULT_TIMEZONE,
   MAX_RANGE_DAYS,
@@ -110,11 +110,10 @@ async function leaguesOf(games: Game[]): Promise<Record<string, LeagueRef>> {
 type GamesPage = Pick<GetGamesOutput, 'games' | 'has_more' | 'partial' | 'failed_leagues'>;
 
 async function queryGames(params: QueryParams): Promise<GamesPage> {
-  const { data, has_more, failed_leagues } = await fetchEnvelope<ApiGame[]>(
-    '/games',
-    params,
-    GAMES_TIMEOUT_MS,
-  );
+  const { data, has_more, failed_leagues } = await fetchEnvelope<ApiGame[]>('/games', params, {
+    cacheSeconds: GAMES_CACHE_SECONDS,
+    timeoutMs: GAMES_TIMEOUT_MS,
+  });
   const failed = failed_leagues ?? [];
   return {
     games: data.map(compactGame),

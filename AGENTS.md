@@ -4,14 +4,14 @@
 
 ## Project Overview
 
-**What this is**: A publicly-hosted **MCP App** for Canadian sports statistics, deployed on Railway next to the Northscore API. One server, two faces:
+**What this is**: A publicly-hosted **MCP App** for Canadian sports statistics, hosted on Vercel at `mcp.northscore.ca`, public with no login. One server, two faces:
 
 - **MCP server** (tools) → works in Claude Desktop and any MCP client (stdio or HTTP).
 - **MCP App** (tools + UI) → renders interactive cards in ChatGPT, Claude web, and other MCP-Apps hosts (UI is progressive enhancement; tools always work even where UI is not supported).
 
-**Status (what the code does today)**: 4 read-only tools (`search_leagues`, `get_games`, `get_standings`, `find_next_game`) over all league families, dual transport (stdio for local clients, Streamable HTTP with JWT auth for remote), types generated from the OpenAPI spec of an API that serves `GET /games`. Every result carries canonical entity ids and northscore.ca links where known. On MCP SDK v2: serves both the 2026-07-28 (stateless) and 2025-era protocols over stdio and HTTP.
+**Status (what the code does today)**: 4 read-only tools (`search_leagues`, `get_games`, `get_standings`, `find_next_game`) over all league families. Two entry points: stdio for local clients (`src/index.ts`) and a web-standard handler for Vercel (`src/handler.ts`, deployed through `api/`), public with no login. Types are generated from the API's OpenAPI spec. Every result carries canonical entity ids and northscore.ca links where known. On MCP SDK v2: serves both the 2026-07-28 (stateless) and 2025-era protocols.
 
-**Still to do** (see [Target design](#target-design)): hosting on Vercel without login (#13), rate limiting and caching (#10), MCP Apps UI (#16), WebMCP on the website (northscore-web #251), optional sign-in (#25). Until the Vercel move lands, the HTTP transport still needs a Supabase JWT and the Railway deployment below stays live.
+**Still to do** (see [Target design](#target-design)): MCP Apps UI (#16), WebMCP on the website (northscore-web #251), registry and "Use with AI" page (#28), optional sign-in (#25).
 
 **Before any MCP, MCP Apps or WebMCP work, read the current official docs first.** These move fast and no skills are kept in this repo, because local copies went stale within months. Fetch what the task needs:
 
@@ -25,11 +25,11 @@
 **Tech Stack**:
 
 - TypeScript, strict mode
-- MCP SDK v2: `@modelcontextprotocol/server` + `/express` + `/node`
-  - stdio: `serveStdio(createServer)`; HTTP: `toNodeHandler(createMcpHandler(createServer))`, fresh server per request
+- MCP SDK v2: `@modelcontextprotocol/server` only (no Express, no Next.js, no `mcp-handler`)
+  - stdio: `serveStdio(createServer)`; hosted: `createMcpHandler(createServer).fetch`, fresh server per request
   - Tool schemas are `z.object(...)` (raw shapes are deprecated)
-  - Auth (HTTP only, until #13): `requireBearerAuth` + a `jose` JWT verifier (`src/auth.ts`)
-- Transports: **stdio** (local) + **Streamable HTTP** (remote/hosted)
+  - No auth: the data is public and read-only
+- Transports: **stdio** (local) + **Streamable HTTP** (hosted on Vercel)
 - Zod for runtime validation
 - Types generated from the live OpenAPI spec
 
@@ -41,9 +41,9 @@ PRD: `northscore/northscore-web` → `docs/prd/NORTHSCORE_MCP.md`. One sports-da
 
 **Order of work**
 
-1. API: unified games endpoint with filters (northscore-api #130, #131). Built; the tools need an API that serves `GET /games`.
+1. API: unified games endpoint with filters (northscore-api #130, #131). Done.
 2. Tools: 7 → 4 (#27). Done.
-3. Hosting: Railway → Vercel (#13), with rate limiting and caching (#10).
+3. Hosting: Vercel (#13), with rate limiting and caching (#10). Done.
 4. UI: MCP Apps cards (#16).
 5. WebMCP in the website repo (northscore-web #251).
 6. Optional sign-in (#25), only when a per-user feature needs it.
@@ -67,9 +67,11 @@ PRD: `northscore/northscore-web` → `docs/prd/NORTHSCORE_MCP.md`. One sports-da
 
 **Secrets**: this server is the proxy. `NORTHSCORE_STATS_API_KEY` stays in the server environment and never reaches a client.
 
-**Access**: public, no login. The data is public and read-only. Protection is rate limiting at the Vercel firewall, a short cache in the server, and tight input limits (#10). Do not add bot challenges on `/mcp`: every MCP client is a bot. Sign-in with the existing Supabase project stays possible later (#25).
+**Access**: public, no login. The data is public and read-only. Protection, in order: a per-IP rate limit rule at the Vercel firewall (on `/mcp`), a 100 KB body limit and at most 5 messages per request in `src/handler.ts`, a short cache in the server, and tight input limits in the contract. Do not add bot challenges on `/mcp`: every MCP client is a bot. Sign-in with the existing Supabase project stays possible later (#25).
 
-**Hosting**: a framework-less Vercel project. The SDK's `createMcpHandler(createServer)` exposes a web-standard `fetch`, so no Express, Next.js or `mcp-handler` package is needed. stdio stays in this repo for local clients. In-memory caches do not persist between serverless instances; use Vercel's runtime cache.
+**Hosting**: a framework-less Vercel project. `api/mcp.ts` and `api/health.ts` export `{ fetch }` and call `src/handler.ts`; `vercel.json` rewrites `/mcp` and `/health` to them. stdio stays in this repo for local clients.
+
+**Caching** (`src/cache.ts`): upstream reads go through `cached(key, load, { ttlSeconds })`, which uses Vercel's runtime cache (`getCache` from `@vercel/functions`, shared across function instances in a region; in memory under stdio and tests). Games are kept 30 seconds (live scores must be current), standings and search answers 5 minutes, all keyed by the upstream request; a partial games list is never kept. Identical calls made at the same time share one request. Entity lookups also have a 15-minute in-memory cache per instance.
 
 **Sharing with WebMCP**: the website registers the same 4 tools through `document.modelContext`. Tool names, descriptions and Zod schemas live in `src/contract/` (imports `zod` only, a test enforces it) and are exported as `northscore-mcp/contract`; the website will install it; no third repo and no monorepo. The website's handlers call its own same-origin route, which holds the API key server-side.
 
@@ -97,12 +99,7 @@ Required env vars (`.env` — see `.env.example`):
 ```
 NORTHSCORE_STATS_API_KEY=your_local_api_key
 NORTHSCORE_API_BASE_URL=http://localhost:8080/api/v1   # prod: https://api.northscore.ca/api/v1 (default)
-MCP_ALLOWED_HOSTS=localhost,127.0.0.1   # HTTP only; prod: mcp.northscore.ca,healthcheck.railway.app
-MCP_TRANSPORT=stdio       # stdio | http (Streamable HTTP)
-HOST=127.0.0.1            # 0.0.0.0 when hosted
-PORT=3002
 LOG_LEVEL=info          # debug | info | warn | error
-SUPABASE_JWT_SECRET=your_jwt_secret    # Required for HTTP transport only (stdio doesn't need it). Get from Supabase: Settings → API → JWT Secret
 SUPABASE_URL=https://your-project.supabase.co   # public entity directory (search + page links); set both or neither
 SUPABASE_PUBLISHABLE_KEY=your_publishable_key   # publishable key only, never a service-role key
 ```
@@ -114,9 +111,8 @@ SUPABASE_PUBLISHABLE_KEY=your_publishable_key   # publishable key only, never a 
 ```bash
 # stdio
 npx @modelcontextprotocol/inspector node dist/index.js
-# Streamable HTTP: start the server (pnpm dev:http), then connect the Inspector UI to
-npx @modelcontextprotocol/inspector   # → http://localhost:3002/mcp
-# /mcp requires `Authorization: Bearer <Supabase JWT>` until #13 — add it in the Inspector's auth settings
+# Hosted handler, locally: run `pnpm dlx vercel dev` (needs a linked Vercel project), then connect the Inspector UI to
+npx @modelcontextprotocol/inspector   # → http://localhost:3000/mcp
 ```
 
 Docs: [Inspector](https://modelcontextprotocol.io/docs/tools/inspector) · [Debugging guide](https://modelcontextprotocol.io/docs/tools/debugging)
@@ -201,8 +197,12 @@ Standings: `src/constants/leagues.ts` holds every league id (80), its sport and 
     games.ts, standings.ts, search.ts - one service per tool
     entities.ts - Supabase entity directory (search, batched lookup, cache)
   /tools       - helpers.ts: tool registration, results and error messages
+  handler.ts   - hosted entry: web-standard fetch handler for /mcp and /health
+  cache.ts     - short cache for upstream reads (Vercel runtime cache)
+  index.ts     - local entry: stdio
   /types       - API types (generated.ts is generated from OpenAPI)
   /ui          - MCP App UI components (added during UI phase)
+/api           - Vercel functions (mcp.ts, health.ts): two-line wrappers around src/handler.ts
 ```
 
 The `contract` folder is exported as `northscore-mcp/contract` (package `exports`). Keep SDK, env and Node imports out of it.
@@ -224,7 +224,6 @@ Not built yet. Built on the **open MCP Apps standard** (`@modelcontextprotocol/e
 ```bash
 pnpm install
 pnpm dev          # hot reload (stdio)
-pnpm dev:http     # hot reload (Streamable HTTP on :3002)
 pnpm build        # tsc
 pnpm start        # run compiled
 pnpm type-check
@@ -236,16 +235,15 @@ NORTHSCORE_API_BASE_URL=<api url>/api/v1 pnpm gen:types    # regenerate src/type
 NORTHSCORE_STATS_API_KEY=<local key> NORTHSCORE_API_BASE_URL=<api url>/api/v1 pnpm test:integration
 ```
 
-CI: `.github/workflows/api-types-drift.yml` regenerates types from production weekly and fails on drift (it stays red until the API with `GET /games` is deployed to production). `generated.ts` is in `.prettierignore` so formatting never causes false drift.
+CI: `.github/workflows/api-types-drift.yml` regenerates types from production weekly and fails on drift. `generated.ts` is in `.prettierignore` so formatting never causes false drift.
 
 ---
 
 ## Deployment
 
-Moving to Vercel (#13); see Target design. Railway below stays live until the Vercel deployment is verified.
-
-- **Railway**, same project as the Northscore API. Calls the API over its **public URL** `https://api.northscore.ca/api/v1`.
-- Built from the root `Dockerfile` (Railway auto-detects it). Service settings: `PORT=8080` (domain target port), healthcheck path `/health`, `MCP_ALLOWED_HOSTS=mcp.northscore.ca,healthcheck.railway.app`, region us-east4 (same as the API).
-- Secrets (`NORTHSCORE_STATS_API_KEY`, `SUPABASE_JWT_SECRET`) live only in Railway as sealed variables — never in the repo. `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are public values but must be set there too, or search is off. `NORTHSCORE_API_BASE_URL` can be omitted (defaults to prod).
-- Serve over **Streamable HTTP** for remote hosts (ChatGPT/Claude web); keep **stdio** for local clients.
-- UI resources served over HTTPS (public); API key server-side only.
+- **Vercel**, its own project in the Northscore team, linked to this repo: pushes to `main` deploy to production (`mcp.northscore.ca`), other branches get preview URLs. No build step: Vercel compiles `api/*.ts`.
+- Endpoints: `POST /mcp` (Streamable HTTP, stateless) and `GET /health`.
+- Environment variables (set in the Vercel project, never in the repo): `NORTHSCORE_STATS_API_KEY` (secret), `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (public values; without them search is off). `NORTHSCORE_API_BASE_URL` can be omitted (defaults to production).
+- Firewall: one rate limit rule on `/mcp`, keyed by IP. Keep it generous, because Claude and ChatGPT call from shared addresses. No bot challenge on `/mcp`.
+- Preview deployments are behind Vercel's deployment protection; an MCP host can only reach one with the protection bypass header, or with protection turned off for that deployment.
+- The API key is server-side only and never reaches a client or a UI bundle.
