@@ -37,8 +37,8 @@ describe('config', () => {
     expect(config.supabaseUrl).toBe('https://directory.test');
   });
 
-  it('defaults to the production API', async () => {
-    vi.stubEnv('NORTHSCORE_API_BASE_URL', undefined);
+  it.each([undefined, ''])('defaults to the production API when the URL is %j', async (value) => {
+    vi.stubEnv('NORTHSCORE_API_BASE_URL', value);
     expect((await loadConfig()).config.apiBaseUrl).toBe('https://api.northscore.ca/api/v1');
   });
 });
