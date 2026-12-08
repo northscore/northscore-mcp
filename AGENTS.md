@@ -215,13 +215,13 @@ The `contract` folder is exported as `northscore-mcp/contract` (package `exports
 Built on the open MCP Apps standard with `@modelcontextprotocol/ext-apps` 2.x. Hosts without support ignore it; the tools answer the same either way.
 
 - **One view, three tools.** `get_games`, `get_standings` and `find_next_game` each link to `ui://northscore/v1/app.html` through `_meta.ui.resourceUri` (a tool links to one resource, so scoreboard and schedule are the same games card). `search_leagues` has no card. The view reads the result's `structuredContent` and picks what to draw from its shape.
-- **Source** is `ui/` (plain TypeScript and CSS, no framework): `main.ts` connects to the host, `games.ts` and `standings.ts` build the cards, `dom.ts` builds elements with text nodes only (never HTML strings).
+- **Source** is `ui/` (plain TypeScript and CSS, no framework): `main.ts` connects to the host, `games.ts` and `standings.ts` build the cards, `dom.ts` builds elements with text nodes only (never HTML strings), `brand.ts` is the footer with the Northscore mark.
 - **Build**: `pnpm build:ui` bundles it into one HTML file with vite and `vite-plugin-singlefile`, then `scripts/embed-ui.mjs` writes it to `src/ui/app-html.generated.ts` (git-ignored) so the server needs no file access. `pnpm build`, `type-check` and `test` run it first; Vercel runs it as the build command.
 - **Look**: the host's colours and font (its CSS variables, light and dark), so the card reads as part of the conversation. Northscore lime only as a small mark and the focus ring; red means live.
 - **Games card**: away over home, score and status on the right, grouped by day in the reader's own time zone, 5 games inline then "Show all" (asks the host for fullscreen where offered).
 - **Standings card**: GP, W, L and one or two key columns; a pill per conference or division.
 - **Logos**: team logo URLs for games go in the result's `_meta` (`ca.northscore/logos`), which the view reads and the model does not. The resource's CSP allows images from `https://northscore.ca` only; the view makes no network calls.
-- **Links** go through the host (`openLink`), to the league or team page on northscore.ca.
+- **Links** go through the host (`openLink`), to the league or team page on northscore.ca. The view only uses links and logos that are `https://northscore.ca` addresses.
 - **Changing the view in a way old copies cannot handle**: bump the version in `APP_URI` (`src/ui/resource.ts`), because hosts cache a view by its URI.
 
 Test a change in a real host before merging: a Vercel preview URL added as a custom connector in Claude, or the `basic-host` example in the ext-apps repo.

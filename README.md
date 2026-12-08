@@ -27,6 +27,8 @@ The Northscore MCP Server enables AI agents to query Northscore's sports data se
 | `get_standings` | Standings for one league, one table per conference or division |
 | `find_next_game` | Next scheduled game for a team |
 
+In hosts that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) (Claude, ChatGPT), games, standings and the next game also draw as an interactive card. Other hosts ignore the card and get the same data.
+
 Tools take canonical entity ids (for example `usports_wbb_carleton`), never free-text names: call `search_leagues` first to get them. See [AGENTS.md](./AGENTS.md) for inputs, outputs and architecture.
 
 ## Documentation
@@ -75,7 +77,8 @@ Project context, tool definitions, and architecture live in [AGENTS.md](./AGENTS
 
 ```bash
 pnpm dev          # Run with hot reload (stdio)
-pnpm build        # Compile TypeScript
+pnpm build        # Build the card, then compile TypeScript
+pnpm build:ui     # Build the card only (ui/ into one HTML file)
 pnpm start        # Run compiled version
 pnpm type-check   # Type checking
 pnpm lint         # Run ESLint
