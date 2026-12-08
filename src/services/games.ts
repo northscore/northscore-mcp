@@ -43,7 +43,8 @@ const COMPETITIONS: Readonly<Record<string, string>> = {
 
 /**
  * Fill the default window: today and the next 14 days, in `timezone`. With only an
- * `end_date` in the past ("results up to Dec 1") it is the 14 days up to that day.
+ * `end_date` in the past ("results up to Dec 1") it is the 14 days up to that day. With only a
+ * `start_date` it is 14 days from it, and at least up to today.
  */
 export function resolveWindow(
   { start_date, end_date }: Pick<GetGamesInput, 'start_date' | 'end_date'>,
@@ -53,7 +54,9 @@ export function resolveWindow(
   const today = todayIn(timezone, now);
   const start =
     start_date ?? (end_date && end_date < today ? addDays(end_date, -DEFAULT_WINDOW_DAYS) : today);
-  const end = end_date ?? addDays(start, DEFAULT_WINDOW_DAYS);
+  // No end_date: 14 days from the start, and never before today ("results since X")
+  const windowEnd = addDays(start, DEFAULT_WINDOW_DAYS);
+  const end = end_date ?? (windowEnd > today ? windowEnd : today);
   const problem = dateRangeError(start, end);
   if (problem) throw new ToolError(problem);
   return { start_date: start, end_date: end };

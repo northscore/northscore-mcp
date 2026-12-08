@@ -45,6 +45,7 @@ export function addDays(date: string, days: number): string {
 export function dateRangeError(start: string, end: string): string | null {
   const days = daysBetween(start, end);
   if (days < 0) return 'end_date must not be before start_date';
-  if (days > MAX_RANGE_DAYS) return `The date range must be at most ${MAX_RANGE_DAYS} days`;
+  if (days > MAX_RANGE_DAYS)
+    return `The date range must be at most ${MAX_RANGE_DAYS} days: set end_date closer to start_date`;
   return null;
 }

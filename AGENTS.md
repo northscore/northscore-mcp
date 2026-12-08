@@ -84,7 +84,7 @@ League ids are canonical entity ids. The part before the first `_` is the organi
 - PSL has 14 hyphenated sub-leagues, returned only when named.
 - `usports_wrug`, `usports_wfh` and the `ccaa_*` nationals have games only, no standings.
 
-**Games feed**: all game tools use `GET /games` (one flat list, filters ANDed, values within a filter ORed): `sport`, `league_ids` (max 15), `organization_ids` (max 10), `team_ids` (max 20), `status`, `timezone`, `start_date`/`end_date` (under 366 days, default today + 14 days), `limit` (max 100), `order`. `has_more` and `failed_leagues` sit next to `data`, so the client returns the whole envelope. Standings stay per league (`/{league path}/standings`).
+**Games feed**: all game tools use `GET /games` (one flat list, filters ANDed, values within a filter ORed): `sport`, `league_ids` (max 15), `organization_ids` (max 10), `team_ids` (max 20), `status`, `timezone`, `start_date`/`end_date` (under 366 days; default today + 14 days, and a lone past `start_date` runs at least to today), `limit` (max 100), `order`. `has_more` and `failed_leagues` sit next to `data`, so the client returns the whole envelope. Standings stay per league (`/{league path}/standings`).
 
 ---
 

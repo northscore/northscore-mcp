@@ -88,6 +88,16 @@ describe('resolveWindow', () => {
     );
   });
 
+  it('runs a past start_date to today, or 14 days when that is later', () => {
+    expect(resolveWindow({ start_date: '2026-11-01' }, 'America/Toronto', now)).toEqual({
+      start_date: '2026-11-01',
+      end_date: '2026-12-07',
+    });
+    expect(resolveWindow({ start_date: '2026-12-01' }, 'America/Toronto', now).end_date).toBe(
+      '2026-12-15',
+    );
+  });
+
   it('rejects a window the API would refuse', () => {
     expect(() =>
       resolveWindow({ start_date: '2026-12-07', end_date: '2026-12-01' }, 'America/Toronto', now),

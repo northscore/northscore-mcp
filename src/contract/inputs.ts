@@ -44,7 +44,7 @@ export const getGamesInput = z.strictObject({
   end_date: dateSchema
     .optional()
     .describe(
-      `Last day (inclusive), YYYY-MM-DD, at most ${MAX_RANGE_DAYS} days after start_date. Default: 14 days after it`,
+      `Last day (inclusive), YYYY-MM-DD, at most ${MAX_RANGE_DAYS} days after start_date. Default: 14 days after start_date, or today if later`,
     ),
   limit: z.number().int().min(1).max(100).default(20).describe('Most games to return'),
   order: z
