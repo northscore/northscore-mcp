@@ -1,23 +1,18 @@
 # Roadmap
 
-Future ideas beyond the current rebuild (tools + UI + hosted deployment). Current work is tracked in [CLAUDE.md](CLAUDE.md).
+Ideas for later. Open work is tracked as GitHub issues and listed in [AGENTS.md](AGENTS.md).
 
-## In-app Northscore assistant — Vercel AI SDK (chosen)
+## In-app Northscore assistant
 
-Embed a chat assistant directly in the Northscore app, reusing the same MCP tools as the ChatGPT/Claude integrations — one tool surface, every client.
+Put a chat assistant in the Northscore app that uses the same hosted MCP tools as ChatGPT and Claude.
 
-**Stack**: AI SDK v7 (`ai` + `@ai-sdk/react` + `@ai-sdk/mcp`), model-agnostic (20+ providers incl. OpenAI, Anthropic, Google), runs in our own Next.js app.
+- **Stack**: Vercel AI SDK (`ai`, `@ai-sdk/react`, `@ai-sdk/mcp`). It works with many model providers.
+- **Backend**: a Next.js route creates an MCP client with `createMCPClient` (Streamable HTTP, pointed at the hosted server), passes `client.tools()` to `streamText`, and closes the client in a `finally` block.
+- **Frontend**: `useChat` with the same card designs as the MCP App.
+- Docs: [AI SDK](https://ai-sdk.dev/docs), [MCP tools cookbook](https://ai-sdk.dev/cookbook/node/mcp-tools)
 
-- **Backend**: Next.js route handler creates an MCP client with `createMCPClient` from `@ai-sdk/mcp` (Streamable HTTP transport, pointed at the hosted Northscore MCP server), pulls tools via `await client.tools()`, and passes them to `streamText` with the chosen model. Always `client.close()` in a `finally` block.
-- **Frontend**: `useChat` (AI SDK UI) with custom components — reuse the same card/table designs as the MCP App UI. Optional ready-made chat layer: [assistant-ui](https://www.assistant-ui.com/).
-- Docs: [AI SDK](https://ai-sdk.dev/docs) · [MCP tools cookbook](https://ai-sdk.dev/cookbook/node/mcp-tools)
+Other options considered: OpenAI AgentKit (OpenAI models only), the Claude API MCP connector (Claude only), CopilotKit (heavier dependency).
 
-### Alternatives considered
+## Tools left out on purpose
 
-- **OpenAI AgentKit (Agent Builder + ChatKit)** — fastest managed path, but locked to OpenAI models and hosted workflows. [ChatKit JS](https://openai.github.io/chatkit-js/) · [Studio](https://chatkit.studio/playground)
-- **Claude API MCP connector** — `mcp_servers` param on the Messages API, bring your own UI; only if we standardize on Claude. [Docs](https://docs.anthropic.com/en/docs/agents-and-tools/mcp-connector)
-- **CopilotKit** — open-source in-app copilot with MCP support; heavier dependency. [Docs](https://docs.copilotkit.ai/)
-
-## Tools deliberately deferred
-
-Box-score, play-by-play, shots, analytics, team-form, transactions, player-compare — only a few major leagues support them, so they're excluded for determinism. Add later, each limited to the leagues that support it.
+Box scores, play-by-play, shots, analytics, team form, transactions and player compare. Only a few leagues support them. If added, each tool covers only the leagues that support it.
