@@ -27,7 +27,8 @@ function getEnvVar(key: string, defaultValue?: string): string {
   if (!value && defaultValue === undefined) {
     throw new Error(`Environment variable ${key} is required but not set`);
   }
-  return value ?? defaultValue!;
+  // An empty value counts as unset
+  return value || defaultValue!;
 }
 
 function getOptionalEnvVar(key: string): string | undefined {
