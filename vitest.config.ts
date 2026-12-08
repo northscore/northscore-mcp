@@ -20,11 +20,5 @@ export default defineConfig({
     },
     include: ['tests/**/*.test.ts'],
     exclude: ['tests/integration/**'],
-    coverage: {
-      provider: 'v8',
-      include: ['src/**/*.ts', 'ui/src/**/*.ts'],
-      exclude: ['src/types/generated.ts', 'src/ui/app-html.generated.ts'],
-      reporter: ['text-summary', 'text'],
-    },
   },
 });
