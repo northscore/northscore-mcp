@@ -1,25 +1,31 @@
 # Northscore MCP
 
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue)
+![Status](https://img.shields.io/badge/status-active-brightgreen)
+<a href="https://modelcontextprotocol.io/clients"><img src="https://badge.mcpx.dev/?type=server" alt="MCP server" /></a>
+
 Northscore's MCP server for Canadian sports data from [northscore.ca](https://northscore.ca). It gives AI assistants schedules, live scores, results and standings for this season. It runs in production, is public, and needs no login.
 
 ## Connect
 
-Hosted server: `https://mcp.northscore.ca/mcp`
+Server address: `https://mcp.northscore.ca/mcp`
 
-- **Claude** (web and desktop): Customize, Connectors, Add, Add custom connector, then paste the URL. On Team and Enterprise plans, an owner adds it first. [Claude's guide](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp)
-- **ChatGPT**: add a custom MCP server with a public endpoint and enter the URL. Your plan or workspace may restrict this. [OpenAI's guide](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt)
-- **Other MCP clients**: use the URL as a Streamable HTTP server.
+Step-by-step setup, with examples of what you get: [northscore.ca/ai](https://northscore.ca/ai).
 
-In hosts that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), games, standings and the next game also show as an interactive card. Other hosts get the same data as text.
+- **Claude**: Customize, Connectors, Add custom connector. Paste the address and choose "No sign-in". [Claude's guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+- **ChatGPT**: at chatgpt.com/plugins, add a custom MCP server. Paste the address and choose "No authentication". [OpenAI's guide](https://developers.openai.com/api/docs/guides/custom-mcp-server)
+- **Other MCP apps**: add it as a Streamable HTTP server.
+
+Hosts that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) also show games and standings as a card.
 
 ## Tools
 
-| Tool | Purpose |
-|---|---|
-| `search_leagues` | Find leagues, organizations and teams by name. Returns the ids the other tools need. |
-| `get_games` | Schedules, live scores and results, filtered by sport, league, team, status and dates. |
-| `get_standings` | Standings for one league, one table per conference or division. |
-| `find_next_game` | The next scheduled game for a team. |
+| Tool             | Purpose                                                                                |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| `search_leagues` | Find leagues, organizations and teams by name. Returns the ids the other tools need.   |
+| `get_games`      | Schedules, live scores and results, filtered by sport, league, team, status and dates. |
+| `get_standings`  | Standings for one league, one table per conference or division.                        |
+| `find_next_game` | The next scheduled game for a team.                                                    |
 
 The other tools take ids such as `usports_wbb_carleton`, not names. Call `search_leagues` first to get them.
 
@@ -37,35 +43,15 @@ Requires Node.js 22.17 or newer and pnpm 10 (`corepack enable`).
 pnpm install
 cp .env.example .env   # add your Northscore API key
 pnpm dev               # stdio server with hot reload
-```
-
-Other commands:
-
-```bash
-pnpm build        # build the UI card, then compile TypeScript
-pnpm type-check
-pnpm lint
-pnpm format
 pnpm test
-pnpm gen:types    # regenerate API types from the OpenAPI spec
+pnpm inspect           # debug with the MCP Inspector
 ```
 
-To use the local build in Claude Desktop, run `pnpm build` and add this under `mcpServers` in `claude_desktop_config.json`:
-
-```json
-"northscore": {
-  "command": "node",
-  "args": ["/absolute/path/to/northscore-mcp/dist/index.js"],
-  "env": { "NORTHSCORE_STATS_API_KEY": "your_api_key_here" }
-}
-```
-
-To debug with the [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector), run `pnpm inspect`.
+All commands, the architecture and the rules for changes are in [AGENTS.md](./AGENTS.md).
 
 ## More
 
-- [AGENTS.md](./AGENTS.md): rules and architecture for coding agents.
-- [ROADMAP.md](./ROADMAP.md): ideas for later.
+[ROADMAP.md](./ROADMAP.md) lists ideas for later.
 
 ## License
 
