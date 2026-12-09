@@ -11,6 +11,11 @@ import { APP_HTML } from './app-html.generated.js';
 /** Hosts cache a view by its URI: bump the version when a change must not mix with old copies. */
 export const APP_URI = 'ui://northscore/v1/app.html';
 
+/** What the card already shows the user, said to the model in hosts that pass it on. */
+export const CARD_DESCRIPTION =
+  'A card that shows the user the games or the standings table from this result, with scores, ' +
+  'times and links. A long games list starts with the first five and opens in full on request.';
+
 export function registerAppView(server: McpServer): void {
   registerAppResource(
     server,
@@ -23,8 +28,12 @@ export function registerAppView(server: McpServer): void {
           uri: APP_URI,
           mimeType: RESOURCE_MIME_TYPE,
           text: APP_HTML,
-          // The page loads nothing but team logos, and makes no network calls of its own
-          _meta: { ui: { prefersBorder: true, csp: { resourceDomains: [SITE_URL] } } },
+          _meta: {
+            // The page loads nothing but team logos, and makes no network calls of its own
+            ui: { prefersBorder: true, csp: { resourceDomains: [SITE_URL] } },
+            // ChatGPT gives this to the model when the card loads, so it does not repeat the card
+            'openai/widgetDescription': CARD_DESCRIPTION,
+          },
         },
       ],
     }),

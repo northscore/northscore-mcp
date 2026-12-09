@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handleMcp } from '@/handler.js';
 import { clearEntityCache } from '@/services/entities.js';
 import { LOGOS_META_KEY } from '@/contract/index.js';
-import { APP_URI } from '@/ui/resource.js';
+import { APP_URI, CARD_DESCRIPTION } from '@/ui/resource.js';
 import { apiGame, entityRow, envelope, json, mockFetch } from '../support/fixtures.js';
 
 async function connect(): Promise<Client> {
@@ -43,7 +43,10 @@ describe('MCP Apps view', () => {
     expect(page).toMatchObject({
       uri: APP_URI,
       mimeType: 'text/html;profile=mcp-app',
-      _meta: { ui: { csp: { resourceDomains: ['https://northscore.ca'] } } },
+      _meta: {
+        ui: { csp: { resourceDomains: ['https://northscore.ca'] } },
+        'openai/widgetDescription': CARD_DESCRIPTION,
+      },
     });
     const html = page && 'text' in page ? page.text : '';
     expect(html).toContain('<main id="root"');
