@@ -1,5 +1,9 @@
 # Northscore MCP
 
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue)
+![Status](https://img.shields.io/badge/status-active-brightgreen)
+<a href="https://modelcontextprotocol.io/clients"><img src="https://badge.mcpx.dev/?type=server" alt="MCP server" /></a>
+
 Northscore's MCP server for Canadian sports data from [northscore.ca](https://northscore.ca). It gives AI assistants schedules, live scores, results and standings for this season. It runs in production, is public, and needs no login.
 
 ## Connect
