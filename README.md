@@ -6,6 +6,10 @@
 
 Northscore's MCP server for Canadian sports data from [northscore.ca](https://northscore.ca). It gives AI assistants schedules, live scores, results and standings for this season. It runs in production, is public, and needs no login.
 
+<img src="assets/games-card.png" alt="A chat question about OHL games, answered with a Northscore card listing five final scores" width="560" />
+
+_The games card in a chat. This picture comes from the project's test host, with sample scores._
+
 ## Connect
 
 Server address: `https://mcp.northscore.ca/mcp`
