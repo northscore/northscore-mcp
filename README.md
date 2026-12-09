@@ -6,7 +6,7 @@ Northscore's MCP server for Canadian sports data from [northscore.ca](https://no
 
 Server address: `https://mcp.northscore.ca/mcp`
 
-Step-by-step setup with pictures of what you get: [northscore.ca/ai](https://northscore.ca/ai).
+Step-by-step setup, with examples of what you get: [northscore.ca/ai](https://northscore.ca/ai).
 
 - **Claude**: Customize, Connectors, Add custom connector. Paste the address and choose "No sign-in". [Claude's guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 - **ChatGPT**: at chatgpt.com/plugins, add a custom MCP server. Paste the address and choose "No authentication". [OpenAI's guide](https://developers.openai.com/api/docs/guides/custom-mcp-server)
@@ -16,12 +16,12 @@ Hosts that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/ov
 
 ## Tools
 
-| Tool | Purpose |
-|---|---|
-| `search_leagues` | Find leagues, organizations and teams by name. Returns the ids the other tools need. |
-| `get_games` | Schedules, live scores and results, filtered by sport, league, team, status and dates. |
-| `get_standings` | Standings for one league, one table per conference or division. |
-| `find_next_game` | The next scheduled game for a team. |
+| Tool             | Purpose                                                                                |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| `search_leagues` | Find leagues, organizations and teams by name. Returns the ids the other tools need.   |
+| `get_games`      | Schedules, live scores and results, filtered by sport, league, team, status and dates. |
+| `get_standings`  | Standings for one league, one table per conference or division.                        |
+| `find_next_game` | The next scheduled game for a team.                                                    |
 
 The other tools take ids such as `usports_wbb_carleton`, not names. Call `search_leagues` first to get them.
 
