@@ -314,6 +314,20 @@ a.club-link:hover .name {
   }
 }
 
+/* Wide cards (desktop, fullscreen): the stat columns share the width evenly and centre their
+   numbers, so they do not crowd the right edge far from the team name. */
+@media (min-width: 600px) {
+  .club {
+    width: auto;
+  }
+  thead th:not(.rank, .club),
+  td:not(.rank) {
+    width: 10%;
+    padding-inline: 8px;
+    text-align: center;
+  }
+}
+
 footer {
   padding-top: 2px;
 }
