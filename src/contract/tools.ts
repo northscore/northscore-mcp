@@ -33,6 +33,8 @@ const LEAGUES =
 export const SERVER_INSTRUCTIONS = [
   'Northscore has current Canadian sports data: schedules, live scores, results and standings ' +
     `for this season. Leagues: ${LEAGUES}.`,
+  'In hosts that support it, get_games, get_standings and find_next_game also show their ' +
+    'result to the user as a card.',
   'The tools take ids (e.g. "cebl", "chl_ohl", "usports_wbb_carleton"), not names: ' +
     'search_leagues turns a name into ids.',
   'Not available: player stats and leaderboards, box scores, play-by-play, rosters, past ' +

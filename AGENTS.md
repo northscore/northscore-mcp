@@ -141,6 +141,7 @@ Built on the open MCP Apps standard with `@modelcontextprotocol/ext-apps` 2.x. H
 - **Look**: use the host's colours and font (its CSS variables, light and dark). Northscore lime only as a small mark and the focus ring. Red means live.
 - **Logos**: team logo URLs for games go in the result's `_meta` (`ca.northscore/logos`), which the view reads and the model does not. The resource's CSP allows images from `https://northscore.ca` only. The view makes no network calls.
 - **Links** go through the host (`openLink`) to northscore.ca pages. The view only uses links and logos that are `https://northscore.ca` addresses.
+- **Narration**: ChatGPT shows the result data to the model as well as the card, so it tends to repeat the card in text. The resource carries `openai/widgetDescription` (what the card already shows) and `SERVER_INSTRUCTIONS` says once that results show as a card. Keep both factual: do not tell the model how to answer.
 - **Breaking view changes**: bump the version in `APP_URI` (`src/ui/resource.ts`), because hosts cache a view by its URI.
 
 Test a UI change in a real host before merging: a Vercel preview URL added as a custom connector in Claude, or the `basic-host` example in the ext-apps repo. Branding design file: see `CLAUDE.local.md`.

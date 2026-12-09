@@ -8,6 +8,7 @@ import {
   getGamesInput,
   getStandingsInput,
   searchLeaguesInput,
+  SERVER_INSTRUCTIONS,
   todayIn,
 } from '@/contract/index.js';
 
@@ -24,6 +25,13 @@ describe('tool definitions', () => {
       }
       expect(source).not.toMatch(/process\.env|node:/);
     }
+  });
+
+  it('says what matters most in the first 512 characters of the instructions', () => {
+    // ChatGPT asks for the key details there: the card and the id rule
+    const start = SERVER_INSTRUCTIONS.slice(0, 512);
+    expect(start).toContain('as a card.');
+    expect(start).toContain('search_leagues turns a name into ids.');
   });
 });
 
