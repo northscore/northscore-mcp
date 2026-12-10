@@ -54,11 +54,11 @@ jobs:
       - name: Check server.json
         run: ./mcp-publisher validate
 
-      # The key is read from the environment, so it never shows in the command
+      # mcp-publisher 1.8.1 reads the key only from --private-key. GitHub masks the secret in logs.
       - name: Sign in with the northscore.ca key
         env:
           MCP_PRIVATE_KEY: ${{ secrets.MCP_PRIVATE_KEY }}
-        run: ./mcp-publisher login dns --domain northscore.ca
+        run: ./mcp-publisher login dns --domain northscore.ca --private-key "$MCP_PRIVATE_KEY"
 
       - name: Publish
         run: ./mcp-publisher publish
