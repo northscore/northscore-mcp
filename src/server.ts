@@ -3,7 +3,7 @@
  */
 
 import { McpServer, type Implementation } from '@modelcontextprotocol/server';
-import { LIST_CACHE_HINT_MS } from './constants/index.js';
+import { LIST_CACHE_HINT_MS, SERVER_VERSION } from './constants/index.js';
 import {
   findNextGameTool,
   getGamesTool,
@@ -26,7 +26,7 @@ import { APP_URI, registerAppView } from './ui/resource.js';
 export const SERVER_INFO: Implementation = {
   name: 'northscore-mcp',
   title: 'Northscore',
-  version: '1.0.1',
+  version: SERVER_VERSION,
   description: 'Canadian sports schedules, live scores, results and standings, from Northscore.',
   websiteUrl: 'https://northscore.ca/ai',
   icons: [

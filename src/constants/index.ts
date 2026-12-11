@@ -12,3 +12,5 @@ export const SITE_URL = 'https://northscore.ca';
 export const LIST_CACHE_HINT_MS = 60 * 60 * 1000;
 /** The app view's URI is versioned and bumped on a breaking change, so its content can be kept a day. */
 export const APP_VIEW_CACHE_HINT_MS = 24 * 60 * 60 * 1000;
+/** Used by SERVER_INFO and the API client header. A test keeps it equal to package.json and server.json. */
+export const SERVER_VERSION = '1.0.1';
