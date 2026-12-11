@@ -3,6 +3,7 @@
  */
 
 import { McpServer, type Implementation } from '@modelcontextprotocol/server';
+import { LIST_CACHE_HINT_MS } from './constants/index.js';
 import {
   findNextGameTool,
   getGamesTool,
@@ -18,11 +19,10 @@ import {
   searchLeagues,
   teamLogos,
 } from './services/index.js';
-import { APP_VIEW_CACHE_HINT_MS, LIST_CACHE_HINT_MS } from './constants/index.js';
 import { registerTool } from './tools/helpers.js';
 import { APP_URI, registerAppView } from './ui/resource.js';
 
-// description, websiteUrl and icons mirror server.json (a test keeps them equal)
+// title, description, websiteUrl and icons mirror server.json (a test keeps them equal)
 export const SERVER_INFO: Implementation = {
   name: 'northscore-mcp',
   title: 'Northscore',
@@ -49,11 +49,10 @@ export function createServer(): McpServer {
     // exporter is registered (hosted only, see tracing-setup.ts)
     openTelemetry: true,
     // Client cache hints for 2026-07-28 clients; 2025-era replies are unchanged. tools/call is not
-    // cacheable in the protocol, so live scores are never kept by a client
+    // cacheable in the protocol, so live scores are never kept by a client. The view sets its own
     cacheHints: {
       'tools/list': { ttlMs: LIST_CACHE_HINT_MS, cacheScope: 'public' },
       'server/discover': { ttlMs: LIST_CACHE_HINT_MS, cacheScope: 'public' },
-      'resources/read': { ttlMs: APP_VIEW_CACHE_HINT_MS, cacheScope: 'public' },
     },
   });
 

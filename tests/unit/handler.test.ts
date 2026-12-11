@@ -1,5 +1,6 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { APP_VIEW_CACHE_HINT_MS, LIST_CACHE_HINT_MS } from '@/constants/index.js';
 import { TOOLS } from '@/contract/index.js';
 import { handleHealth, handleMcp } from '@/handler.js';
 import { APP_URI } from '@/ui/resource.js';
@@ -56,10 +57,11 @@ describe('hosted handler', () => {
     );
     await client.connect(transport);
 
-    const hour = 60 * 60 * 1000;
-    expect(await client.listTools()).toMatchObject({ ttlMs: hour, cacheScope: 'public' });
+    const list = { ttlMs: LIST_CACHE_HINT_MS, cacheScope: 'public' };
+    expect(await client.listTools()).toMatchObject(list);
+    expect(await client.discover()).toMatchObject(list);
     expect(await client.readResource({ uri: APP_URI })).toMatchObject({
-      ttlMs: 24 * hour,
+      ttlMs: APP_VIEW_CACHE_HINT_MS,
       cacheScope: 'public',
     });
     const result = await client.callTool({
