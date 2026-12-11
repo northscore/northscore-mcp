@@ -17,6 +17,8 @@ export default defineConfig({
       SUPABASE_URL: 'https://directory.test',
       SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
       LOG_LEVEL: 'error',
+      // Empty, so a token in a local `.env` can never send test traces anywhere
+      LOGFIRE_TOKEN: '',
     },
     include: ['tests/**/*.test.ts'],
     exclude: ['tests/integration/**'],
