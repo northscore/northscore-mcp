@@ -13,7 +13,7 @@ A public MCP server and MCP App for Canadian sports data, live at `mcp.northscor
 **Open work** (GitHub issues):
 
 - northscore-web #251 (WebMCP on the website)
-- #28 (registry and "Use with AI" page)
+- #43 (test the URL in Gemini and other apps)
 - #25 (optional sign-in)
 - #31 (trace tool calls to Logfire)
 
