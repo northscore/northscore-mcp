@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SERVER_INFO } from '@/server.js';
+import { clearEntityCache, lookupEntities } from '@/services/entities.js';
 import { fetchEnvelope, NorthscoreApiClientError } from '@/services/api/client.js';
-import { apiError, envelope, json, mockFetch } from '../support/fixtures.js';
+import { apiError, entityRow, envelope, json, mockFetch } from '../support/fixtures.js';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  clearEntityCache();
+});
 
 const CACHE = { cacheSeconds: 30 };
 
@@ -24,6 +29,22 @@ describe('fetchEnvelope', () => {
     expect(String(url)).toBe('https://api.test/api/v1/games?team_ids=a_b&team_ids=c_d&limit=5');
     expect(init?.headers).toMatchObject({ 'X-API-KEY': 'test-key' });
     expect(body.has_more).toBe(true);
+  });
+
+  it('names the server to the API only, never to the entity directory', async () => {
+    const fetchMock = mockFetch({
+      api: () => json(envelope([])),
+      directory: () => json([entityRow('cebl_calgary')]),
+    });
+    await fetchEnvelope('/games', {}, CACHE);
+    await lookupEntities(['cebl_calgary']);
+
+    const headers = (host: string) => {
+      const call = fetchMock.mock.calls.find(([url]) => new URL(String(url)).host === host);
+      return new Headers(call?.[1]?.headers);
+    };
+    expect(headers('api.test').get('X-Northscore-Client')).toBe(`mcp/${SERVER_INFO.version}`);
+    expect(headers('directory.test').has('X-Northscore-Client')).toBe(false);
   });
 
   it('keeps the fields next to data', async () => {

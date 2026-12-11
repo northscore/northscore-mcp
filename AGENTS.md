@@ -53,6 +53,8 @@ One data source (the Northscore API), several thin interfaces.
 - Do not add HTTP or `fetch` auto-instrumentation: it records URLs and client addresses.
 - `@opentelemetry/api` stays on 1.9.x, the version the MCP SDK uses.
 
+**Client header**: every call to the Northscore API (`src/services/api/client.ts`) sends `X-Northscore-Client: mcp/<version>`. Directory calls do not. The version lives in `src/constants/` (`SERVER_VERSION`), so the client does not import the server. Never put the header on a span.
+
 **Sharing with WebMCP**: the website registers the same 4 tools through `document.modelContext`. Names, descriptions and Zod schemas live in `src/contract/` and are exported as `northscore-mcp/contract`. That folder imports `zod` only (a test enforces it): keep SDK, env and Node imports out. The website's handlers call its own same-origin route, which holds the API key.
 
 **Later: `school_ids`**. No school entities exist yet. Until they do, `search_leagues` returns all of a school's team IDs, passed together as `team_ids`.
