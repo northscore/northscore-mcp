@@ -3,8 +3,15 @@
   "name": "ca.northscore/mcp",
   "title": "Northscore",
   "description": "Canadian sports schedules, live scores, results and standings, from Northscore.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "websiteUrl": "https://northscore.ca/ai",
+  "icons": [
+    {
+      "src": "https://northscore.ca/manifest-icon-512.maskable.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
   "repository": {
     "url": "https://github.com/northscore/northscore-mcp",
     "source": "github"
