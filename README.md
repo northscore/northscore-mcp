@@ -14,7 +14,7 @@ _The games card in a chat. This picture comes from the project's test host, with
 
 Server address: `https://mcp.northscore.ca/mcp`
 
-Step-by-step setup, with examples of what you get: [northscore.ca/ai](https://northscore.ca/ai). The server is also listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `ca.northscore/mcp`.
+Step-by-step setup, with examples of what you get: [northscore.ca/ai](https://northscore.ca/ai). The server is also listed in the [MCP Registry](https://registry.modelcontextprotocol.io/?q=northscore) as `ca.northscore/mcp`.
 
 - **Claude**: Customize, Connectors, Add custom connector. Paste the address and choose "No sign-in". [Claude's guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 - **ChatGPT**: at chatgpt.com/plugins, add a custom MCP server. Paste the address and choose "No authentication". [OpenAI's guide](https://developers.openai.com/api/docs/guides/custom-mcp-server)
