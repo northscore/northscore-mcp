@@ -2,7 +2,9 @@ import { cached } from '../../cache.js';
 import { config } from '../../config/env.js';
 import { API_TIMEOUT_MS } from '../../constants/index.js';
 import { errorMessage } from '../../errors.js';
+import { SpanKind } from '@opentelemetry/api';
 import { logger } from '../../logger.js';
+import { failSpan, traceHeaders, withSpan } from '../../tracing.js';
 import type { ApiEnvelope } from '../../types/api.js';
 import { isApiError, isSuccessEnvelope } from '../../types/api.js';
 
@@ -95,33 +97,46 @@ export function fetchEnvelope<T>(
   });
 }
 
-async function request<T>(path: string, timeoutMs: number): Promise<ApiEnvelope<T> & { data: T }> {
-  const startedAt = Date.now();
+function request<T>(path: string, timeoutMs: number): Promise<ApiEnvelope<T> & { data: T }> {
+  // The span names the endpoint only: the query string is left out
+  const endpoint = path.split('?', 1)[0]!;
+  const attributes = { 'http.request.method': 'GET', 'url.path': endpoint };
 
-  try {
-    const response = await fetch(`${config.apiBaseUrl}${path}`, {
-      headers: { 'X-API-KEY': config.northScoreApiKey, Accept: 'application/json' },
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!response.ok) throw await toApiError(response);
+  return withSpan(`GET ${endpoint}`, { kind: SpanKind.CLIENT, attributes }, async (span) => {
+    const startedAt = Date.now();
 
-    const body: unknown = await response.json().catch(() => null);
-    if (!isSuccessEnvelope<T>(body)) {
-      throw new NorthscoreApiClientError('API returned no data', 502, 'API_ERROR');
+    try {
+      const response = await fetch(`${config.apiBaseUrl}${path}`, {
+        headers: {
+          ...traceHeaders(),
+          'X-API-KEY': config.northScoreApiKey,
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      span.setAttribute('http.response.status_code', response.status);
+      if (!response.ok) throw await toApiError(response);
+
+      const body: unknown = await response.json().catch(() => null);
+      if (!isSuccessEnvelope<T>(body)) {
+        throw new NorthscoreApiClientError('API returned no data', 502, 'API_ERROR');
+      }
+      if (body.failed_leagues?.length) span.setAttribute('northscore.partial', true);
+      logger.debug('API request ok', { endpoint: path, ms: Date.now() - startedAt });
+      return body;
+    } catch (error) {
+      const failure = toClientError(error);
+      failSpan(span, failure.type);
+      // Never log the API key; the path holds only filters
+      logger.error('API request failed', {
+        endpoint: path,
+        ms: Date.now() - startedAt,
+        status: failure.statusCode,
+        error: failure.message,
+      });
+      throw failure;
     }
-    logger.debug('API request ok', { endpoint: path, ms: Date.now() - startedAt });
-    return body;
-  } catch (error) {
-    const failure = toClientError(error);
-    // Never log the API key; the path holds only filters
-    logger.error('API request failed', {
-      endpoint: path,
-      ms: Date.now() - startedAt,
-      status: failure.statusCode,
-      error: failure.message,
-    });
-    throw failure;
-  }
+  });
 }
 
 function toClientError(error: unknown): NorthscoreApiClientError {

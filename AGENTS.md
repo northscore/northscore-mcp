@@ -15,7 +15,6 @@ A public MCP server and MCP App for Canadian sports data, live at `mcp.northscor
 - northscore-web #251 (WebMCP on the website)
 - #43 (test the URL in Gemini and other apps)
 - #25 (optional sign-in)
-- #31 (trace tool calls to Logfire)
 
 **Read the current official docs before any MCP, MCP Apps or WebMCP work.** They move fast and no skills are kept in this repo, because local copies went stale within months.
 
@@ -45,6 +44,12 @@ PRD: `northscore/northscore-web`, `docs/prd/NORTHSCORE_MCP.md`. One data source 
 **Access**: public, no login, because the data is public and read-only. Protection, in order: a per-IP rate limit at the Vercel firewall (on `/mcp`), a 100 KB body limit and at most 5 messages per request in `src/handler.ts`, a short server cache, and tight input limits in the contract. Do not add bot challenges on `/mcp`: every MCP client is a bot.
 
 **Caching** (`src/cache.ts`): upstream reads go through `cached(key, load, { ttlSeconds })`, which uses Vercel's runtime cache (shared across instances in a region; in memory under stdio and tests). Games are kept 30 seconds (live scores must be current). Standings and search answers are kept 5 minutes. Keys are the upstream request. A partial games list is never kept. Identical concurrent calls share one request.
+
+**Tracing** (`src/tracing.ts`, `src/tracing-setup.ts`): optional, off unless `LOGFIRE_TOKEN` is set, so stdio, tests and local runs record nothing. Rules:
+
+- Spans never hold tool arguments, results, search text, query strings, IP addresses, headers or keys. Error spans carry a fixed label (`error.type`), not a message. A test checks this.
+- Do not add HTTP or `fetch` auto-instrumentation: it records URLs and client addresses.
+- `@opentelemetry/api` stays on 1.9.x, the version the MCP SDK uses.
 
 **Sharing with WebMCP**: the website registers the same 4 tools through `document.modelContext`. Names, descriptions and Zod schemas live in `src/contract/` and are exported as `northscore-mcp/contract`. That folder imports `zod` only (a test enforces it): keep SDK, env and Node imports out. The website's handlers call its own same-origin route, which holds the API key.
 
@@ -122,6 +127,7 @@ Standings: the requested league id is stamped on the output, because the API's o
   /tools       - helpers.ts: tool registration, results, error messages
   handler.ts   - hosted entry: fetch handler for /mcp and /health
   cache.ts     - short cache for upstream reads
+  tracing.ts   - span helpers; tracing-setup.ts exports them (hosted only)
   index.ts     - local entry: stdio
   /types       - API types (generated.ts is generated from OpenAPI)
   /ui          - resource.ts registers the MCP Apps view (app-html.generated.ts is built)
@@ -172,7 +178,7 @@ CI: `.github/workflows/api-types-drift.yml` regenerates types from production we
 
 - **Vercel**, its own project in the Northscore team, linked to this repo. Pushes to `main` deploy to production (`mcp.northscore.ca`). Other branches get preview URLs. The build command is `pnpm build:ui`; Vercel compiles `api/*.ts` itself.
 - Endpoints: `POST /mcp` (Streamable HTTP, stateless) and `GET /health`. `vercel.json` rewrites both to `api/`.
-- Env vars (set in the Vercel project, never in the repo): `NORTHSCORE_STATS_API_KEY` (secret), `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (public values). `NORTHSCORE_API_BASE_URL` can be omitted.
+- Env vars (set in the Vercel project, never in the repo): `NORTHSCORE_STATS_API_KEY` (secret), `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (public values), `LOGFIRE_TOKEN` (secret, optional: turns tracing on). `NORTHSCORE_API_BASE_URL` can be omitted.
 - Firewall: one rate limit rule on `/mcp`, keyed by IP. Keep it generous, because Claude and ChatGPT call from shared addresses.
 - MCP Registry: listed as `ca.northscore/mcp` from `server.json`. `.github/workflows/publish-registry.yml` publishes on a `v*` tag, signed with the northscore.ca DNS key. A published version cannot be changed: bump the version in `server.json`, `package.json` and `src/server.ts` together (a test checks it). Docs: https://modelcontextprotocol.io/registry/quickstart
 - Preview deployments are behind Vercel's deployment protection. An MCP host can reach one only with the protection bypass header, or with protection off for that deployment.

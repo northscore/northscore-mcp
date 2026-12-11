@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { getCache, waitUntil } from '@vercel/functions';
 import { errorMessage } from './errors.js';
 import { logger } from './logger.js';
+import { addSpanEvent } from './tracing.js';
 
 const NAMESPACE = 'northscore-mcp';
 
@@ -39,6 +40,7 @@ export async function cached<T>(
       const hit = await cache.get(key);
       if (hit != null) {
         logger.debug('Cache hit', { key });
+        addSpanEvent('cache hit');
         return hit as T;
       }
     } catch (error) {

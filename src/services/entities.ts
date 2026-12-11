@@ -7,6 +7,7 @@
  * return nothing and the tools still answer, with `href: null`.
  */
 
+import { SpanKind } from '@opentelemetry/api';
 import { cached } from '../cache.js';
 import { config } from '../config/env.js';
 import { SITE_URL } from '../constants/index.js';
@@ -14,6 +15,7 @@ import { ENTITY_ID_PATTERN, ENTITY_KINDS, type EntityKind, type Sport } from '..
 import { z } from 'zod';
 import { errorMessage } from '../errors.js';
 import { logger } from '../logger.js';
+import { withSpan } from '../tracing.js';
 
 export interface EntityInfo {
   id: string;
@@ -93,19 +95,24 @@ function toInfo(
   };
 }
 
-async function request<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}): Promise<T> {
+function request<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}): Promise<T> {
   const { supabaseUrl, supabasePublishableKey } = config;
   if (!supabaseUrl || !supabasePublishableKey)
-    throw new Error('Entity directory is not configured');
+    return Promise.reject(new Error('Entity directory is not configured'));
 
-  const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
-    ...init,
-    // Publishable keys go in `apikey` only; they are not JWTs
-    headers: { apikey: supabasePublishableKey, 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  // The span names the table or function only: ids and search text are left out
+  const target = path.split('?', 1)[0]!;
+  return withSpan(`entity directory ${target}`, { kind: SpanKind.CLIENT }, async (span) => {
+    const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+      ...init,
+      // Publishable keys go in `apikey` only; they are not JWTs
+      headers: { apikey: supabasePublishableKey, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    span.setAttribute('http.response.status_code', response.status);
+    if (!response.ok) throw new Error(`Entity directory returned HTTP ${response.status}`);
+    return schema.parse(await response.json());
   });
-  if (!response.ok) throw new Error(`Entity directory returned HTTP ${response.status}`);
-  return schema.parse(await response.json());
 }
 
 async function fetchChunk(ids: string[]): Promise<EntityInfo[]> {

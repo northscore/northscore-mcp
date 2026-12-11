@@ -34,6 +34,9 @@ export function createServer(): McpServer {
     // The tool list never changes, so clients have no reason to hold a stream open for updates
     capabilities: { tools: { listChanged: false } },
     instructions: SERVER_INSTRUCTIONS,
+    // One span per MCP request, with no arguments or results. Records nothing until an
+    // exporter is registered (hosted only, see tracing-setup.ts)
+    openTelemetry: true,
   });
 
   // Registration order is the tools/list order

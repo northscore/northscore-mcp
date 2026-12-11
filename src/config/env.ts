@@ -20,6 +20,9 @@ interface Config {
   /** Public entity directory (search + page links). Both unset = search off, no links. */
   supabaseUrl: string | undefined;
   supabasePublishableKey: string | undefined;
+  /** Pydantic Logfire write token. Unset = no tracing. */
+  logfireToken: string | undefined;
+  logfireBaseUrl: string;
 }
 
 function getEnvVar(key: string, defaultValue?: string): string {
@@ -52,6 +55,11 @@ export const config: Config = {
   logLevel: getLogLevel(),
   supabaseUrl: getOptionalEnvVar('SUPABASE_URL')?.replace(/\/$/, ''),
   supabasePublishableKey: getOptionalEnvVar('SUPABASE_PUBLISHABLE_KEY'),
+  logfireToken: getOptionalEnvVar('LOGFIRE_TOKEN'),
+  logfireBaseUrl: getEnvVar('LOGFIRE_BASE_URL', 'https://logfire-us.pydantic.dev').replace(
+    /\/$/,
+    '',
+  ),
 };
 
 /**
