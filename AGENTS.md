@@ -174,4 +174,5 @@ CI: `.github/workflows/api-types-drift.yml` regenerates types from production we
 - Endpoints: `POST /mcp` (Streamable HTTP, stateless) and `GET /health`. `vercel.json` rewrites both to `api/`.
 - Env vars (set in the Vercel project, never in the repo): `NORTHSCORE_STATS_API_KEY` (secret), `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (public values). `NORTHSCORE_API_BASE_URL` can be omitted.
 - Firewall: one rate limit rule on `/mcp`, keyed by IP. Keep it generous, because Claude and ChatGPT call from shared addresses.
+- MCP Registry: listed as `ca.northscore/mcp` from `server.json`. `.github/workflows/publish-registry.yml` publishes on a `v*` tag, signed with the northscore.ca DNS key. A published version cannot be changed: bump the version in `server.json`, `package.json` and `src/server.ts` together (a test checks it). Docs: https://modelcontextprotocol.io/registry/quickstart
 - Preview deployments are behind Vercel's deployment protection. An MCP host can reach one only with the protection bypass header, or with protection off for that deployment.
