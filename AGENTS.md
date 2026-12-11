@@ -12,7 +12,7 @@ A public MCP server and MCP App for Canadian sports data, live at `mcp.northscor
 
 **Open work** (GitHub issues):
 
-- northscore-web #251 (WebMCP on the website)
+- northscore-web #251 (WebMCP on the website): built in northscore-web #335, waiting on the Chrome origin trial token
 - #43 (test the URL in Gemini and other apps)
 - #25 (optional sign-in)
 
@@ -51,7 +51,13 @@ One data source (the Northscore API), several thin interfaces.
 - Do not add HTTP or `fetch` auto-instrumentation: it records URLs and client addresses.
 - `@opentelemetry/api` stays on 1.9.x, the version the MCP SDK uses.
 
-**Sharing with WebMCP**: the website registers the same 4 tools through `document.modelContext`. Names, descriptions and Zod schemas live in `src/contract/` and are exported as `northscore-mcp/contract`. That folder imports `zod` only (a test enforces it): keep SDK, env and Node imports out. The website's handlers call its own same-origin route, which holds the API key.
+**Sharing with WebMCP**: the website offers the same 4 tools to browser assistants through `document.modelContext` (northscore-web `/api/webmcp` and `WebMcpTools`). It reads the tool list from this server (`tools/list`) and forwards each call to `/mcp` from its own server, so this server stays the only copy of the names, descriptions, schemas and logic. What that means here:
+
+- A change to a tool's name, description or input reaches the website within an hour, with no release there.
+- The website calls with no `Origin` header, one JSON-RPC request per call, protocol `2025-06-18`. Keep that path working (`tests/unit/handler.test.ts`).
+- Website calls all arrive from Vercel's servers, so a per-IP rate limit sees every visitor as one. The website has its own per-visitor limit.
+- Chrome's recommended budgets for WebMCP are 500 characters per tool description and 1.5K per tool output. `get_games` and `search_leagues` descriptions are over, and most results are larger. Nothing enforces these today.
+- `src/contract/` is still exported as `northscore-mcp/contract` and imports `zod` only (a test enforces it), but the website no longer installs it.
 
 **Later: `school_ids`**. No school entities exist yet. Until they do, `search_leagues` returns all of a school's team IDs, passed together as `team_ids`.
 
