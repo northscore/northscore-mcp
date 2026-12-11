@@ -8,3 +8,7 @@ export const STANDINGS_CACHE_SECONDS = 300;
 /** Safety net only: serialized structured output above this is refused, never cut. */
 export const CHARACTER_LIMIT = 500_000;
 export const SITE_URL = 'https://northscore.ca';
+/** Tool descriptions change with releases; a change reaches clients within an hour. */
+export const LIST_CACHE_HINT_MS = 60 * 60 * 1000;
+/** The app view's URI is versioned and bumped on a breaking change, so its content can be kept a day. */
+export const APP_VIEW_CACHE_HINT_MS = 24 * 60 * 60 * 1000;

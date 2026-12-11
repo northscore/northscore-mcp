@@ -2,7 +2,8 @@
  * Shared MCP server factory — used by both stdio and Streamable HTTP entries.
  */
 
-import { McpServer } from '@modelcontextprotocol/server';
+import { McpServer, type Implementation } from '@modelcontextprotocol/server';
+import { LIST_CACHE_HINT_MS } from './constants/index.js';
 import {
   findNextGameTool,
   getGamesTool,
@@ -21,11 +22,21 @@ import {
 import { registerTool } from './tools/helpers.js';
 import { APP_URI, registerAppView } from './ui/resource.js';
 
-export const SERVER_INFO = {
+// title, description, websiteUrl and icons mirror server.json (a test keeps them equal)
+export const SERVER_INFO: Implementation = {
   name: 'northscore-mcp',
   title: 'Northscore',
   version: '1.0.1',
-} as const;
+  description: 'Canadian sports schedules, live scores, results and standings, from Northscore.',
+  websiteUrl: 'https://northscore.ca/ai',
+  icons: [
+    {
+      src: 'https://northscore.ca/manifest-icon-512.maskable.png',
+      mimeType: 'image/png',
+      sizes: ['512x512'],
+    },
+  ],
+};
 
 export function createServer(): McpServer {
   const server = new McpServer(SERVER_INFO, {
@@ -37,6 +48,12 @@ export function createServer(): McpServer {
     // One span per MCP request, with no arguments or results. Records nothing until an
     // exporter is registered (hosted only, see tracing-setup.ts)
     openTelemetry: true,
+    // Client cache hints for 2026-07-28 clients; 2025-era replies are unchanged. tools/call is not
+    // cacheable in the protocol, so live scores are never kept by a client. The view sets its own
+    cacheHints: {
+      'tools/list': { ttlMs: LIST_CACHE_HINT_MS, cacheScope: 'public' },
+      'server/discover': { ttlMs: LIST_CACHE_HINT_MS, cacheScope: 'public' },
+    },
   });
 
   // Registration order is the tools/list order

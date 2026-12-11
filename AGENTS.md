@@ -45,6 +45,8 @@ One data source (the Northscore API), several thin interfaces.
 
 **Caching** (`src/cache.ts`): upstream reads go through `cached(key, load, { ttlSeconds })`, which uses Vercel's runtime cache (shared across instances in a region; in memory under stdio and tests). Games are kept 30 seconds (live scores must be current). Standings and search answers are kept 5 minutes. Keys are the upstream request. A partial games list is never kept. Identical concurrent calls share one request.
 
+**Client cache hints** (2026-07-28 clients only, `src/server.ts`): clients may keep the tool list and `server/discover` for 1 hour, and the app view for 24 hours because its URI is versioned (set on that resource in `src/ui/resource.ts`, so a new resource does not inherit it). Tool results are never marked cacheable.
+
 **Tracing** (`src/tracing.ts`, `src/tracing-setup.ts`): optional, off unless `LOGFIRE_TOKEN` is set, so stdio, tests and local runs record nothing. Rules:
 
 - Spans never hold tool arguments, results, search text, query strings, IP addresses, headers or keys. Error spans carry a fixed label (`error.type`), not a message. A test checks this.
@@ -142,7 +144,7 @@ Built on the open MCP Apps standard with `@modelcontextprotocol/ext-apps` 2.x. H
 - **Logos**: team logo URLs for games go in the result's `_meta` (`ca.northscore/logos`), which the view reads and the model does not. The resource's CSP allows images from `https://northscore.ca` only. The view makes no network calls.
 - **Links** go through the host (`openLink`) to northscore.ca pages. The view only uses links and logos that are `https://northscore.ca` addresses.
 - **Narration**: ChatGPT shows the result data to the model as well as the card, so it tends to repeat the card in text. The resource carries `openai/widgetDescription` (what the card already shows) and `SERVER_INSTRUCTIONS` says once that results show as a card. Keep both factual: do not tell the model how to answer.
-- **Breaking view changes**: bump the version in `APP_URI` (`src/ui/resource.ts`), because hosts cache a view by its URI.
+- **Breaking view changes**: bump the version in `APP_URI` (`src/ui/resource.ts`), because hosts cache a view by its URI. A client may hold a tool list that points at the old URI for up to an hour.
 
 Test a UI change in a real host before merging: a Vercel preview URL added as a custom connector in Claude, or the `basic-host` example in the ext-apps repo. Branding design file: see `CLAUDE.local.md`.
 
