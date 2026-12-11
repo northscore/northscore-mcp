@@ -45,6 +45,8 @@ One data source (the Northscore API), several thin interfaces.
 
 **Caching** (`src/cache.ts`): upstream reads go through `cached(key, load, { ttlSeconds })`, which uses Vercel's runtime cache (shared across instances in a region; in memory under stdio and tests). Games are kept 30 seconds (live scores must be current). Standings and search answers are kept 5 minutes. Keys are the upstream request. A partial games list is never kept. Identical concurrent calls share one request.
 
+**Client cache hints** (2026-07-28 clients only; set in `src/server.ts`): the tool list and `server/discover` are public for 1 hour, the app view (`resources/read`) public for 24 hours, because its URI is versioned. `tools/call` is never marked cacheable.
+
 **Tracing** (`src/tracing.ts`, `src/tracing-setup.ts`): optional, off unless `LOGFIRE_TOKEN` is set, so stdio, tests and local runs record nothing. Rules:
 
 - Spans never hold tool arguments, results, search text, query strings, IP addresses, headers or keys. Error spans carry a fixed label (`error.type`), not a message. A test checks this.

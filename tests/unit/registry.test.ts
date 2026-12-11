@@ -33,6 +33,12 @@ describe('server.json', () => {
     }
   });
 
+  it('describes the server the same way as SERVER_INFO', () => {
+    expect(SERVER_INFO.description).toBe(listing.description);
+    expect(SERVER_INFO.websiteUrl).toBe(listing.websiteUrl);
+    expect(SERVER_INFO.icons).toEqual(listing.icons);
+  });
+
   it('lists the hosted endpoint', () => {
     expect(listing.remotes).toEqual([
       { type: 'streamable-http', url: 'https://mcp.northscore.ca/mcp' },

@@ -2,6 +2,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TOOLS } from '@/contract/index.js';
 import { handleHealth, handleMcp } from '@/handler.js';
+import { APP_URI } from '@/ui/resource.js';
 import { apiGame, envelope, json, mockFetch } from '../support/fixtures.js';
 
 const URL_MCP = 'https://mcp.test/mcp';
@@ -41,6 +42,32 @@ describe('hosted handler', () => {
     expect(result.isError).not.toBe(true);
     expect(result.structuredContent).toMatchObject({ count: 1 });
     expect(upstream).toHaveBeenCalled();
+    await client.close();
+  });
+
+  it('tells 2026-07-28 clients how long to keep the tool list and the view, but never a tool result', async () => {
+    mockFetch({ api: () => json(envelope([apiGame()])) });
+    const transport = new StreamableHTTPClientTransport(new URL(URL_MCP), {
+      fetch: (input, init) => handleMcp(new Request(input, init)),
+    });
+    const client = new Client(
+      { name: 'test', version: '1.0.0' },
+      { versionNegotiation: { mode: { pin: '2026-07-28' } } },
+    );
+    await client.connect(transport);
+
+    const hour = 60 * 60 * 1000;
+    expect(await client.listTools()).toMatchObject({ ttlMs: hour, cacheScope: 'public' });
+    expect(await client.readResource({ uri: APP_URI })).toMatchObject({
+      ttlMs: 24 * hour,
+      cacheScope: 'public',
+    });
+    const result = await client.callTool({
+      name: 'get_games',
+      arguments: { league_ids: ['cebl'] },
+    });
+    expect(result).not.toHaveProperty('ttlMs');
+    expect(result).not.toHaveProperty('cacheScope');
     await client.close();
   });
 
