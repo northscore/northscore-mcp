@@ -1,6 +1,6 @@
 import { cached } from '../../cache.js';
 import { config } from '../../config/env.js';
-import { API_TIMEOUT_MS, CLIENT_HEADER, CLIENT_ID } from '../../constants/index.js';
+import { API_TIMEOUT_MS, SERVER_VERSION } from '../../constants/index.js';
 import { errorMessage } from '../../errors.js';
 import { SpanKind } from '@opentelemetry/api';
 import { logger } from '../../logger.js';
@@ -110,7 +110,8 @@ function request<T>(path: string, timeoutMs: number): Promise<ApiEnvelope<T> & {
         headers: {
           ...traceHeaders(),
           'X-API-KEY': config.northScoreApiKey,
-          [CLIENT_HEADER]: CLIENT_ID,
+          // Names this server to the API
+          'X-Northscore-Client': `mcp/${SERVER_VERSION}`,
           Accept: 'application/json',
         },
         signal: AbortSignal.timeout(timeoutMs),

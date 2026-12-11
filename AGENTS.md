@@ -53,7 +53,7 @@ One data source (the Northscore API), several thin interfaces.
 - Do not add HTTP or `fetch` auto-instrumentation: it records URLs and client addresses.
 - `@opentelemetry/api` stays on 1.9.x, the version the MCP SDK uses.
 
-**Client header**: every call to the Northscore API (`src/services/api/client.ts`) sends `X-Northscore-Client: mcp/<version>`. Directory calls do not. The version lives in `src/constants/` (`SERVER_VERSION`), so the client does not import the server. Never put the header on a span.
+**Client header**: calls to the Northscore API (`src/services/api/client.ts`) send `X-Northscore-Client: mcp/<version>`; directory calls do not.
 
 **Sharing with WebMCP**: the website registers the same 4 tools through `document.modelContext`. Names, descriptions and Zod schemas live in `src/contract/` and are exported as `northscore-mcp/contract`. That folder imports `zod` only (a test enforces it): keep SDK, env and Node imports out. The website's handlers call its own same-origin route, which holds the API key.
 
@@ -178,5 +178,5 @@ CI: `.github/workflows/api-types-drift.yml` regenerates the types weekly and fai
 - Endpoints: `POST /mcp` (Streamable HTTP, stateless) and `GET /health`. `vercel.json` rewrites both to `api/`.
 - Env vars (set in the Vercel project, never in the repo): `NORTHSCORE_STATS_API_KEY` (secret), `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (public values), `LOGFIRE_TOKEN` (secret, optional: turns tracing on). `NORTHSCORE_API_BASE_URL` can be omitted.
 - Keep any rate limit generous: Claude and ChatGPT call from shared addresses.
-- MCP Registry: listed as `ca.northscore/mcp` from `server.json`. `.github/workflows/publish-registry.yml` publishes on a `v*` tag, signed with the northscore.ca DNS key. A published version cannot be changed: bump the version in `server.json`, `package.json` and `src/server.ts` together (a test checks it). Docs: https://modelcontextprotocol.io/registry/quickstart
+- MCP Registry: listed as `ca.northscore/mcp` from `server.json`. `.github/workflows/publish-registry.yml` publishes on a `v*` tag, signed with the northscore.ca DNS key. A published version cannot be changed: bump the version in `server.json`, `package.json` and `src/constants/index.ts` together (a test checks it). Docs: https://modelcontextprotocol.io/registry/quickstart
 - Preview deployments are protected; how to reach one from an MCP host is in `CLAUDE.local.md`.
