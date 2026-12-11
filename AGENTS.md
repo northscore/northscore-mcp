@@ -1,6 +1,6 @@
 # Northscore MCP
 
-> This file is public (checked into a public repo). Keep secrets, keys, private links and personal setup in `CLAUDE.local.md` (gitignored, loaded automatically after this file).
+> This file is public (checked into a public repo). Keep it to what a reader of the code may know: rules, structure and commands. Secrets, keys, private links, personal setup and the details of the Northscore API and its hosting go in `CLAUDE.local.md` (gitignored, loaded automatically after this file).
 
 ## Project Overview
 
@@ -25,23 +25,23 @@ A public MCP server and MCP App for Canadian sports data, live at `mcp.northscor
 - Vercel MCP hosting: https://vercel.com/docs/mcp/deploy-mcp-servers-to-vercel
 - Directory rules: https://claude.com/docs/connectors/building/review-criteria and https://developers.openai.com/apps-sdk/app-submission-guidelines
 
-**Stack**: TypeScript (strict), `@modelcontextprotocol/server` v2 only (no Express, no Next.js, no `mcp-handler`), Zod. Tool schemas are `z.object(...)`, never raw shapes. Stdio uses `serveStdio(createServer)`. Hosted uses `createMcpHandler(createServer).fetch` with a fresh server per request. Types are generated from the OpenAPI spec.
+**Stack**: TypeScript (strict), `@modelcontextprotocol/server` v2 only (no Express, no Next.js, no `mcp-handler`), Zod. Tool schemas are `z.object(...)`, never raw shapes. Stdio uses `serveStdio(createServer)`. Hosted uses `createMcpHandler(createServer).fetch` with a fresh server per request. API types come from `pnpm gen:types`.
 
 ---
 
 ## Design rules
 
-PRD: `northscore/northscore-web`, `docs/prd/NORTHSCORE_MCP.md`. One data source (the Northscore API), several thin interfaces.
+One data source (the Northscore API), several thin interfaces.
 
 **Entity IDs and links**: every organization, league and team has one canonical entity ID (for example `usports`, `usports_wbb`, `cebl_calgary`), shared by the API (`team_entity_id`, `league_entity_id`) and the Supabase `entities` table (name, aliases, logo, `href`). The organization is the ID prefix. Tools take and return these IDs, never free-text names.
 
 - `search_leagues` calls the Supabase `search_entities` function over PostgREST with the publishable key (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`). Without both variables, search is off and results have no links; the other tools still work.
 - The API returns no page links. The server looks them up in `entities` by ID (one batched select, cached in memory for 15 minutes) and adds northscore.ca links. A league or team with no entity row (for example NPL) gets `href: null`. If the lookup fails, tools answer without links.
-- Output field names follow the website's app API (`/api/app/v1/scores`: `entity_id`, `href`, `logo_url`, `partial`). Failed leagues are listed as `failed_leagues`, as in the API.
+- Output field names follow the website's app API (`entity_id`, `href`, `logo_url`, `partial`). Failed leagues are listed as `failed_leagues`, as in the API.
 
 **Secrets**: this server is the proxy. `NORTHSCORE_STATS_API_KEY` stays in the server environment and never reaches a client or the UI bundle.
 
-**Access**: public, no login, because the data is public and read-only. Protection, in order: a per-IP rate limit at the Vercel firewall (on `/mcp`), a 100 KB body limit and at most 5 messages per request in `src/handler.ts`, a short server cache, and tight input limits in the contract. Do not add bot challenges on `/mcp`: every MCP client is a bot.
+**Access**: public, no login, because the data is public and read-only. Protection, in order: a rate limit in front of the server, body and batch limits in `src/handler.ts`, a short server cache, and tight input limits in the contract. Do not add bot challenges on `/mcp`: every MCP client is a bot.
 
 **Caching** (`src/cache.ts`): upstream reads go through `cached(key, load, { ttlSeconds })`, which uses Vercel's runtime cache (shared across instances in a region; in memory under stdio and tests). Games are kept 30 seconds (live scores must be current). Standings and search answers are kept 5 minutes. Keys are the upstream request. A partial games list is never kept. Identical concurrent calls share one request.
 
@@ -53,17 +53,13 @@ PRD: `northscore/northscore-web`, `docs/prd/NORTHSCORE_MCP.md`. One data source 
 
 **Sharing with WebMCP**: the website registers the same 4 tools through `document.modelContext`. Names, descriptions and Zod schemas live in `src/contract/` and are exported as `northscore-mcp/contract`. That folder imports `zod` only (a test enforces it): keep SDK, env and Node imports out. The website's handlers call its own same-origin route, which holds the API key.
 
-**Later: `school_ids`**. No school entities exist yet. Until they do, `search_leagues` returns all of a school's team IDs, passed together as `team_ids` (plan in northscore-api #130).
+**Later: `school_ids`**. No school entities exist yet. Until they do, `search_leagues` returns all of a school's team IDs, passed together as `team_ids`.
 
 ---
 
 ## Local Development
 
-The Northscore API runs locally for debugging. OpenAPI spec (source of truth for routes and schemas, large, filter with `jq`): `http://localhost:8080/api/v1/openapi.json`.
-
-```bash
-curl -s -H "X-API-KEY: $NORTHSCORE_STATS_API_KEY" "http://localhost:8080/api/v1/games?team_ids=cebl_calgary&status=scheduled&limit=1&end_date=2027-06-01" | jq
-```
+The Northscore API can run locally for debugging; its address, key and routes are in `CLAUDE.local.md`.
 
 Env vars are in `.env.example`: `NORTHSCORE_STATS_API_KEY` (required), `NORTHSCORE_API_BASE_URL` (defaults to production), `LOG_LEVEL`, and `SUPABASE_URL` with `SUPABASE_PUBLISHABLE_KEY` (set both or neither; publishable key only, never a service-role key).
 
@@ -81,15 +77,13 @@ The public tools need no login. If a per-user feature is added, use the existing
 
 ## Northscore API
 
-Every endpoint returns `StandardResponse<T>`: `{ success, data, error_message, message, request_id, timestamp }`. Unwrap `data`; throw on `!success`. Shapes vary by league (`T[]`, `{ [key]: T[] }`, single objects), so normalize in the service layer (see `normalizeStandings` in `src/services/standings.ts`).
+The server reads a private API with a server-side key. Its routes, parameters and limits are in `CLAUDE.local.md`; the code that calls it is `src/services/`. What shapes the tools:
 
-League ids are canonical entity ids. The part before the first `_` is the organization. The full table (ids, sport, standings route) is `src/constants/leagues.ts`. Notes that the table does not show:
-
+- League ids are canonical entity ids. The part before the first `_` is the organization. The full table is `src/constants/leagues.ts`.
 - NPL has no entity row, so no page link.
 - PSL has 14 hyphenated sub-leagues, returned only when named.
 - `usports_wrug`, `usports_wfh` and the `ccaa_*` nationals have games only, no standings.
-
-**Games feed**: all game tools use `GET /games` (one flat list, filters ANDed, values within a filter ORed): `sport`, `league_ids` (max 15), `organization_ids` (max 10), `team_ids` (max 20), `status`, `timezone`, `start_date`/`end_date` (under 366 days; default today + 14 days, and a lone past `start_date` runs at least to today), `limit` (max 100), `order`. `has_more` and `failed_leagues` sit next to `data`, so the client returns the whole envelope. Standings stay per league (`/{league path}/standings`).
+- Answer shapes vary by league, so normalize in the service layer (see `normalizeStandings` in `src/services/standings.ts`).
 
 ---
 
@@ -166,11 +160,11 @@ pnpm type-check
 pnpm lint
 pnpm format
 pnpm test         # unit tests
-pnpm gen:types    # regenerate src/types/generated.ts (NORTHSCORE_API_BASE_URL=<api url>/api/v1, default localhost)
-pnpm test:integration   # manual smoke test against an API that serves GET /games; not part of pnpm test
+pnpm gen:types    # regenerate src/types/generated.ts: only the API schemas the server reads (needs NORTHSCORE_OPENAPI_URL)
+pnpm test:integration   # manual smoke test against a running API; not part of pnpm test
 ```
 
-CI: `.github/workflows/api-types-drift.yml` regenerates types from production weekly and fails on drift. `generated.ts` is in `.prettierignore` so formatting never causes false drift.
+CI: `.github/workflows/api-types-drift.yml` regenerates the types weekly and fails on drift. `generated.ts` is in `.prettierignore` so formatting never causes false drift.
 
 ---
 
@@ -179,6 +173,6 @@ CI: `.github/workflows/api-types-drift.yml` regenerates types from production we
 - **Vercel**, its own project in the Northscore team, linked to this repo. Pushes to `main` deploy to production (`mcp.northscore.ca`). Other branches get preview URLs. The build command is `pnpm build:ui`; Vercel compiles `api/*.ts` itself.
 - Endpoints: `POST /mcp` (Streamable HTTP, stateless) and `GET /health`. `vercel.json` rewrites both to `api/`.
 - Env vars (set in the Vercel project, never in the repo): `NORTHSCORE_STATS_API_KEY` (secret), `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (public values), `LOGFIRE_TOKEN` (secret, optional: turns tracing on). `NORTHSCORE_API_BASE_URL` can be omitted.
-- Firewall: one rate limit rule on `/mcp`, keyed by IP. Keep it generous, because Claude and ChatGPT call from shared addresses.
+- Keep any rate limit generous: Claude and ChatGPT call from shared addresses.
 - MCP Registry: listed as `ca.northscore/mcp` from `server.json`. `.github/workflows/publish-registry.yml` publishes on a `v*` tag, signed with the northscore.ca DNS key. A published version cannot be changed: bump the version in `server.json`, `package.json` and `src/server.ts` together (a test checks it). Docs: https://modelcontextprotocol.io/registry/quickstart
-- Preview deployments are behind Vercel's deployment protection. An MCP host can reach one only with the protection bypass header, or with protection off for that deployment.
+- Preview deployments are protected; how to reach one from an MCP host is in `CLAUDE.local.md`.

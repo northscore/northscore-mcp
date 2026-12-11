@@ -1,6 +1,7 @@
 {
   "name": "northscore-mcp",
   "version": "1.0.0",
+  "private": true,
   "description": "MCP server for Canadian sports schedules, live scores, results and standings, from Northscore",
   "type": "module",
   "exports": {

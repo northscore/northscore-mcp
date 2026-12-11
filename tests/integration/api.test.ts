@@ -2,10 +2,9 @@
  * Integration smoke test against a running Northscore API (and the entity
  * directory when SUPABASE_URL is set). Manual, not part of `pnpm test`:
  *
- *   NORTHSCORE_STATS_API_KEY=<key> NORTHSCORE_API_BASE_URL=http://localhost:8080/api/v1 \
- *     pnpm test:integration
+ *   NORTHSCORE_STATS_API_KEY=<key> NORTHSCORE_API_BASE_URL=<api url> pnpm test:integration
  *
- * Needs the API that serves GET /games. Upstream outages (5xx) are reported as
+ * Upstream outages (5xx) are reported as
  * skips, since they say nothing about this code; anything else fails the run.
  */
 

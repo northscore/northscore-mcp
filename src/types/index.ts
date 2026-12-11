@@ -1,9 +1,8 @@
 /**
  * Centralized type exports.
  *
- * Domain types are aliased from src/types/generated.ts, which is produced
- * from the live Northscore OpenAPI spec (`pnpm gen:types`). Do not hand-edit
- * generated.ts — regenerate it when the API changes.
+ * Domain types are aliased from src/types/generated.ts, which `pnpm gen:types`
+ * produces. Do not hand-edit generated.ts: regenerate it when the API changes.
  */
 
 import type { components } from './generated.js';
