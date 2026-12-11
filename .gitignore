@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment variables
+.env
+.env.local
+.env.prod
+.env.production
+.env.*.local
+
+# Keys and certificates
+*.pem
+*.key
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+.claude/
+CLAUDE.local.md
+# Built view (pnpm build:ui)
+ui/dist/
+src/ui/app-html.generated.ts
+

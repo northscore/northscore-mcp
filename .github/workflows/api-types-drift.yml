@@ -1,0 +1,37 @@
+name: API types drift check
+
+# Regenerates src/types/generated.ts and fails if it differs from what is committed,
+# so an API change to the schemas this server reads is caught without manual checking.
+# Re-run `pnpm gen:types` locally and commit to fix.
+
+on:
+  schedule:
+    - cron: '0 12 * * 1' # Mondays 12:00 UTC
+  workflow_dispatch:
+
+jobs:
+  check-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Regenerate types
+        run: pnpm gen:types
+        env:
+          NORTHSCORE_OPENAPI_URL: ${{ secrets.NORTHSCORE_OPENAPI_URL }}
+
+      - name: Fail if generated types drifted
+        run: |
+          if ! git diff --exit-code src/types/generated.ts; then
+            echo "::error::Northscore API schema changed — run 'pnpm gen:types' locally, review the diff, and commit."
+            exit 1
+          fi

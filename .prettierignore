@@ -1,0 +1,4 @@
+src/types/generated.ts
+
+ui/dist
+src/ui/app-html.generated.ts
