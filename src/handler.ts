@@ -142,7 +142,7 @@ export async function handleMcp(request: Request): Promise<Response> {
 function recordRejection(reason: string, status: number): Promise<void> {
   const attributes = { 'http.response.status_code': status };
   return withSpan('POST /mcp', { kind: SpanKind.SERVER, attributes }, (span) => {
-    failSpan(span, reason);
+    failSpan(span, reason, { fault: status >= 500 }); // a 4xx rejection is the client's mistake
     return Promise.resolve();
   });
 }

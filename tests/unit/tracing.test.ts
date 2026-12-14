@@ -1,4 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { SpanStatusCode } from '@opentelemetry/api';
 import {
   InMemorySpanExporter,
   NodeTracerProvider,
@@ -6,7 +7,8 @@ import {
 } from '@opentelemetry/sdk-trace-node';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { handleMcp } from '@/handler.js';
-import { apiGame, envelope, json, mockFetch } from '../support/fixtures.js';
+import { fetchEnvelope } from '@/services/api/client.js';
+import { apiError, apiGame, envelope, json, mockFetch } from '../support/fixtures.js';
 
 const URL_MCP = 'https://mcp.test/mcp';
 
@@ -91,7 +93,21 @@ describe('tracing', () => {
       {
         name: 'POST /mcp',
         attributes: { 'error.type': 'invalid_json', 'http.response.status_code': 400 },
+        status: { code: SpanStatusCode.UNSET },
       },
     ]);
+  });
+
+  it.each([
+    [422, 'VALIDATION_ERROR', SpanStatusCode.UNSET],
+    [404, 'NOT_FOUND', SpanStatusCode.UNSET],
+    [429, 'RATE_LIMIT', SpanStatusCode.ERROR],
+    [500, 'SERVER_ERROR', SpanStatusCode.ERROR],
+  ])('labels an API %i as %s (span status code %i)', async (status, errorType, code) => {
+    mockFetch({ api: () => json(apiError(status, 'no'), { status }) });
+    await fetchEnvelope('/games', {}, { cacheSeconds: 0 }).catch(() => undefined);
+
+    const api = exporter.getFinishedSpans().find((span) => span.name === 'GET /games');
+    expect(api).toMatchObject({ attributes: { 'error.type': errorType }, status: { code } });
   });
 });
