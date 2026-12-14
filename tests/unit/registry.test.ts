@@ -24,6 +24,21 @@ describe('server.json', () => {
     expect(String(listing.description).length).toBeLessThanOrEqual(100);
   });
 
+  it('uses an icon served from northscore.ca', () => {
+    const icons = listing.icons as { src: string; mimeType: string }[];
+    expect(icons.length).toBeGreaterThan(0);
+    for (const icon of icons) {
+      expect(icon.src.startsWith('https://northscore.ca/')).toBe(true);
+      expect(icon.mimeType).toBe('image/png');
+    }
+  });
+
+  it('describes the server the same way as SERVER_INFO', () => {
+    const { title, description, websiteUrl, icons } = listing;
+    expect(SERVER_INFO).toMatchObject({ title, description, websiteUrl });
+    expect(SERVER_INFO.icons).toEqual(icons);
+  });
+
   it('lists the hosted endpoint', () => {
     expect(listing.remotes).toEqual([
       { type: 'streamable-http', url: 'https://mcp.northscore.ca/mcp' },

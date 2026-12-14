@@ -41,7 +41,7 @@ Not covered: player stats, leaderboards, box scores, rosters and past seasons.
 
 ## Local development
 
-Requires Node.js 22.17 or newer and pnpm 10 (`corepack enable`).
+Requires Node.js 22.24+ or 24.24+ (24 recommended) and pnpm 10 (`corepack enable`).
 
 ```bash
 pnpm install

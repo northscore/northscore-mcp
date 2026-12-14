@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SERVER_VERSION } from '@/constants/index.js';
 import { fetchEnvelope, NorthscoreApiClientError } from '@/services/api/client.js';
 import { apiError, envelope, json, mockFetch } from '../support/fixtures.js';
 
@@ -7,7 +8,7 @@ afterEach(() => vi.unstubAllGlobals());
 const CACHE = { cacheSeconds: 30 };
 
 describe('fetchEnvelope', () => {
-  it('sends the API key header, repeats array params and skips unset ones', async () => {
+  it('sends the API key and client headers, repeats array params and skips unset ones', async () => {
     const fetchMock = mockFetch({ api: () => json(envelope([1], { has_more: true })) });
     const body = await fetchEnvelope<number[]>(
       '/games',
@@ -22,7 +23,10 @@ describe('fetchEnvelope', () => {
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(String(url)).toBe('https://api.test/api/v1/games?team_ids=a_b&team_ids=c_d&limit=5');
-    expect(init?.headers).toMatchObject({ 'X-API-KEY': 'test-key' });
+    expect(init?.headers).toMatchObject({
+      'X-API-KEY': 'test-key',
+      'X-Northscore-Client': `mcp/${SERVER_VERSION}`,
+    });
     expect(body.has_more).toBe(true);
   });
 
