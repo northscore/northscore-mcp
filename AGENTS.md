@@ -10,11 +10,7 @@ A public MCP server and MCP App for Canadian sports data, live at `mcp.northscor
 - Two entry points: stdio for local clients (`src/index.ts`) and a web-standard handler for Vercel (`src/handler.ts`, deployed through `api/`).
 - Serves both the 2026-07-28 (stateless) and the 2025-era protocols.
 
-**Open work** (GitHub issues):
-
-- northscore-web #251 (WebMCP on the website): built in northscore-web #335, waiting on the Chrome origin trial token
-- #43 (test the URL in Gemini and other apps)
-- #25 (optional sign-in)
+**Open work** is the list of [open GitHub issues](https://github.com/northscore/northscore-mcp/issues); it is not copied here.
 
 **Read the current official docs before any MCP, MCP Apps or WebMCP work.** They move fast and no skills are kept in this repo, because local copies went stale within months.
 
@@ -36,7 +32,7 @@ One data source (the Northscore API), several thin interfaces.
 **Entity IDs and links**: every organization, league and team has one canonical entity ID (for example `usports`, `usports_wbb`, `cebl_calgary`), shared by the API (`team_entity_id`, `league_entity_id`) and the Supabase `entities` table (name, aliases, logo, `href`). The organization is the ID prefix. Tools take and return these IDs, never free-text names.
 
 - `search_leagues` calls the Supabase `search_entities` function over PostgREST with the publishable key (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`). Without both variables, search is off and results have no links; the other tools still work.
-- The API returns no page links. The server looks them up in `entities` by ID (one batched select, cached in memory for 15 minutes) and adds northscore.ca links. A league or team with no entity row (for example NPL) gets `href: null`. If the lookup fails, tools answer without links.
+- The API returns no page links. The server looks them up in `entities` by ID (one batched select, cached in memory for 15 minutes) and adds northscore.ca links. A league or team with no entity row (for example the `ccaa_*` nationals) gets `href: null`. If the lookup fails, tools answer without links.
 - Output field names follow the website's app API (`entity_id`, `href`, `logo_url`, `partial`). Failed leagues are listed as `failed_leagues`, as in the API.
 
 **Secrets**: this server is the proxy. `NORTHSCORE_STATS_API_KEY` stays in the server environment and never reaches a client or the UI bundle.
@@ -78,7 +74,7 @@ Debug with the MCP Inspector: `pnpm inspect` for stdio. For the hosted handler, 
 
 ### Optional sign-in (#25)
 
-The public tools need no login. If a per-user feature is added, use the existing Supabase project as the OAuth server. Check first: the spec now prefers Client ID Metadata Documents over Dynamic Client Registration, and Supabase's OAuth server was still beta in 2026-12. Follow the MCP authorization spec (401 with `WWW-Authenticate`, Protected Resource Metadata, token with audience validation). Never accept tokens not issued for this server, validate audience and scopes on every call, use short-lived tokens, never log credentials.
+The public tools need no login. If a per-user feature is added, use the existing Supabase project as the OAuth server. Check first: the spec now prefers Client ID Metadata Documents over Dynamic Client Registration, and Supabase's OAuth server may still be beta. Follow the MCP authorization spec (401 with `WWW-Authenticate`, Protected Resource Metadata, token with audience validation). Never accept tokens not issued for this server, validate audience and scopes on every call, use short-lived tokens, never log credentials.
 
 - https://modelcontextprotocol.io/docs/tutorials/security/authorization
 - https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices
@@ -91,7 +87,6 @@ The public tools need no login. If a per-user feature is added, use the existing
 The server reads a private API with a server-side key. Its routes, parameters and limits are in `CLAUDE.local.md`; the code that calls it is `src/services/`. What shapes the tools:
 
 - League ids are canonical entity ids. The part before the first `_` is the organization. The full table is `src/constants/leagues.ts`.
-- NPL has no entity row, so no page link.
 - PSL has 14 hyphenated sub-leagues, returned only when named.
 - `usports_wrug`, `usports_wfh` and the `ccaa_*` nationals have games only, no standings.
 - Answer shapes vary by league, so normalize in the service layer (see `normalizeStandings` in `src/services/standings.ts`).
@@ -157,6 +152,14 @@ Built on the open MCP Apps standard with `@modelcontextprotocol/ext-apps` 2.x. H
 
 Test a UI change in a real host before merging: a Vercel preview URL added as a custom connector in Claude, or the `basic-host` example in the ext-apps repo. Branding design file: see `CLAUDE.local.md`.
 
+## Keeping docs true
+
+1. One home per fact: link to it, don't copy it. Tool definitions live in `src/contract/`, versions in `package.json`, open work in GitHub issues.
+2. No numbers that move: no dependency versions, counts or build numbers in prose. Name the file that has them.
+3. No dated status ("currently", "as of", ticked checkboxes, lists of open issues).
+4. A change that makes a doc line wrong fixes or deletes that line in the same PR.
+5. Never commit task plans or agent working notes.
+
 ---
 
 ## Commands
@@ -171,6 +174,7 @@ pnpm type-check
 pnpm lint
 pnpm format
 pnpm test         # unit tests
+pnpm docs:check   # Markdown: dead paths/links, dated status, AGENTS.md size
 pnpm gen:types    # regenerate src/types/generated.ts: only the API schemas the server reads (needs NORTHSCORE_OPENAPI_URL)
 pnpm test:integration   # manual smoke test against a running API; not part of pnpm test
 ```

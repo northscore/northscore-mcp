@@ -1,6 +1,6 @@
 # Roadmap
 
-Ideas for later. Open work is tracked as GitHub issues and listed in [AGENTS.md](AGENTS.md).
+Ideas for later. Open work is tracked as GitHub issues.
 
 ## In-app Northscore assistant
 

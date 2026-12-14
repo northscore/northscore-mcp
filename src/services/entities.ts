@@ -50,7 +50,7 @@ const LOOKUP_CHUNK_SIZE = 100;
 /** Callers can send any well-formed id, so the cache is emptied before it grows without bound. */
 const CACHE_MAX_ENTRIES = 5_000;
 
-/** Misses are cached too (`null`): `npl` and the CCAA nationals have no entity row. */
+/** Misses are cached too (`null`): the CCAA nationals, for example, have no entity row. */
 const cache = new Map<string, { info: EntityInfo | null; expiresAt: number }>();
 
 export function clearEntityCache(): void {
