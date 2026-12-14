@@ -9,9 +9,13 @@ on:
     - cron: '0 12 * * 1' # Mondays 12:00 UTC
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   check-drift:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
