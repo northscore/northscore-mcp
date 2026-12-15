@@ -12,7 +12,7 @@ A public MCP server and MCP App for Canadian sports data, live at `mcp.northscor
 
 **Open work** (GitHub issues):
 
-- northscore-web #251 (WebMCP on the website)
+- northscore-web #251 (WebMCP on the website): built in northscore-web #335, waiting on the Chrome origin trial token
 - #43 (test the URL in Gemini and other apps)
 - #25 (optional sign-in)
 
@@ -55,7 +55,14 @@ One data source (the Northscore API), several thin interfaces.
 
 **Client header**: calls to the Northscore API (`src/services/api/client.ts`) send `X-Northscore-Client: mcp/<version>`; directory calls do not.
 
-**Sharing with WebMCP**: the website registers the same 4 tools through `document.modelContext`. Names, descriptions and Zod schemas live in `src/contract/` and are exported as `northscore-mcp/contract`. That folder imports `zod` only (a test enforces it): keep SDK, env and Node imports out. The website's handlers call its own same-origin route, which holds the API key.
+**Sharing with WebMCP (experimental)**: the website offers the same 4 tools to browser assistants through `document.modelContext`, a Chrome and Edge origin trial whose API still changes (northscore-web `/api/webmcp` and `WebMcpTools`). It reads the tool list from this server (`tools/list`) and forwards each call to `/mcp` from its own server, so this server stays the only copy of the names, descriptions, schemas and logic. What that means here:
+
+- A change to a tool's name, description or input reaches the website with no release there, but it can take about 2 hours: the website keeps the list for 1 hour and its CDN for another.
+- The website only offers tools marked `annotations.readOnlyHint: true`. A tool without it, or one changed to write something, is dropped there without an error.
+- The website calls with no `Origin` header, one JSON-RPC request per call, protocol `2025-06-18`. Keep that path working (`tests/unit/handler.test.ts`).
+- Website calls all arrive from Vercel's servers, so a per-IP rate limit sees every visitor as one. The website has its own per-visitor limit.
+- Chrome's [recommended budgets](https://developer.chrome.com/docs/ai/webmcp/secure-tools) for WebMCP are 500 characters per tool description and 1.5K per tool output. `get_games` and `search_leagues` descriptions are over, and most results are larger. Nothing enforces these today.
+- `src/contract/` is still exported as `northscore-mcp/contract` and imports `zod` only (a test enforces it), but the website no longer installs it.
 
 **Later: `school_ids`**. No school entities exist yet. Until they do, `search_leagues` returns all of a school's team IDs, passed together as `team_ids`.
 
