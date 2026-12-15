@@ -42,3 +42,5 @@ jobs:
       - run: pnpm exec tsc --noEmit
 
       - run: pnpm exec vitest run
+
+      - run: pnpm docs:check

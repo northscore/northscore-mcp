@@ -24,7 +24,8 @@
     "test": "pnpm build:ui && vitest run",
     "test:watch": "vitest",
     "test:integration": "tsx tests/integration/api.test.ts",
-    "format:check": "prettier --check src api tests ui scripts"
+    "format:check": "prettier --check src api tests ui scripts",
+    "docs:check": "node scripts/check-docs.mjs"
   },
   "keywords": [
     "mcp",

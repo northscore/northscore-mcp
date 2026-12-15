@@ -1,6 +1,6 @@
 # Northscore MCP
 
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)
 ![Status](https://img.shields.io/badge/status-active-brightgreen)
 <a href="https://modelcontextprotocol.io/clients"><img src="https://badge.mcpx.dev/?type=server" alt="MCP server" /></a>
 
