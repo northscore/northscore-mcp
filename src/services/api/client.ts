@@ -44,6 +44,9 @@ const ERROR_TYPES: Readonly<Record<number, ApiErrorType>> = {
   429: 'RATE_LIMIT',
 };
 
+/** API answers caused by a bad id or filter in the tool call, not by a fault on either side. */
+const INPUT_ERRORS: ReadonlySet<ApiErrorType> = new Set(['NOT_FOUND', 'VALIDATION_ERROR']);
+
 function errorType(status: number): ApiErrorType {
   return ERROR_TYPES[status] ?? (status >= 500 ? 'SERVER_ERROR' : 'API_ERROR');
 }
@@ -128,9 +131,10 @@ function request<T>(path: string, timeoutMs: number): Promise<ApiEnvelope<T> & {
       return body;
     } catch (error) {
       const failure = toClientError(error);
-      failSpan(span, failure.type);
+      const fault = !INPUT_ERRORS.has(failure.type);
+      failSpan(span, failure.type, { fault });
       // Never log the API key; the path holds only filters
-      logger.error('API request failed', {
+      (fault ? logger.error : logger.warn)('API request failed', {
         endpoint: path,
         ms: Date.now() - startedAt,
         status: failure.statusCode,

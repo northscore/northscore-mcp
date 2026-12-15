@@ -18,7 +18,10 @@ import {
 
 const tracer = trace.getTracer('northscore-mcp');
 
-/** Run `work` inside a span. A thrown error marks the span as failed and is rethrown. */
+/** Spans `failSpan` labelled as expected, so the error rethrown after it does not mark them failed. */
+const expected = new WeakSet<Span>();
+
+/** Run `work` inside a span. A thrown error marks the span as failed (unless labelled expected) and is rethrown. */
 export function withSpan<T>(
   name: string,
   options: { kind?: SpanKind; attributes?: Attributes },
@@ -28,7 +31,7 @@ export function withSpan<T>(
     try {
       return await work(span);
     } catch (error) {
-      span.setStatus({ code: SpanStatusCode.ERROR });
+      if (!expected.has(span)) span.setStatus({ code: SpanStatusCode.ERROR });
       throw error;
     } finally {
       span.end();
@@ -36,10 +39,15 @@ export function withSpan<T>(
   });
 }
 
-/** Mark a span as failed with a short, fixed label (never a message that may echo input). */
-export function failSpan(span: Span, errorType: string): void {
+/**
+ * Label a span with a short, fixed reason (never a message that may echo input) and mark it
+ * failed. `fault: false` (a refusal caused by the caller's input) keeps the reason but leaves
+ * the status unset, so it isn't counted as an error.
+ */
+export function failSpan(span: Span, errorType: string, { fault = true } = {}): void {
   span.setAttribute('error.type', errorType);
-  span.setStatus({ code: SpanStatusCode.ERROR });
+  if (fault) span.setStatus({ code: SpanStatusCode.ERROR });
+  else expected.add(span);
 }
 
 /** Note something on the current span, if there is one. */
