@@ -53,11 +53,15 @@ const COLLEGE_CODES = {
   wsoc: 'soccer',
 } as const satisfies Record<string, Sport>;
 
+const HOCKEY_CODES = {
+  mhky: 'ice_hockey',
+  whky: 'ice_hockey',
+} as const satisfies Record<string, Sport>;
+
 const USPORTS_CODES = {
   ...COLLEGE_CODES,
   mfb: 'football',
-  mhky: 'ice_hockey',
-  whky: 'ice_hockey',
+  ...HOCKEY_CODES,
 } as const satisfies Record<string, Sport>;
 
 for (const [code, sport] of Object.entries(USPORTS_CODES)) {
@@ -71,6 +75,10 @@ for (const conference of ['ocaa', 'acac', 'pacwest', 'acaa', 'mcac']) {
   for (const [code, sport] of Object.entries(COLLEGE_CODES)) {
     add(`${conference}_${code}`, sport, `/${conference}/${sport}/${code}/standings`);
   }
+}
+// The only CCAA conference with hockey
+for (const [code, sport] of Object.entries(HOCKEY_CODES)) {
+  add(`acac_${code}`, sport, `/acac/${sport}/${code}/standings`);
 }
 // National championships: games only
 for (const [code, sport] of Object.entries(COLLEGE_CODES)) {

@@ -19,6 +19,8 @@ describe('league table', () => {
     ['usports_mhky', '/usports/ice_hockey/mhky/standings'],
     ['ocaa_mvb', '/ocaa/volleyball/mvb/standings'],
     ['pacwest_wsoc', '/pacwest/soccer/wsoc/standings'],
+    ['acac_mhky', '/acac/ice_hockey/mhky/standings'],
+    ['acac_whky', '/acac/ice_hockey/whky/standings'],
   ])('maps %s to %s', (id, path) => {
     expect(standingsPath(id)).toBe(path);
   });
@@ -28,6 +30,11 @@ describe('league table', () => {
       expect(LEAGUES.has(id)).toBe(true);
       expect(standingsPath(id)).toBeUndefined();
     }
+  });
+
+  it('has college hockey for U SPORTS and ACAC only', () => {
+    const hockey = [...LEAGUES.keys()].filter((id) => /_[mw]hky$/.test(id));
+    expect(hockey).toEqual(['usports_mhky', 'usports_whky', 'acac_mhky', 'acac_whky']);
   });
 
   it('groups leagues by organization prefix', () => {
