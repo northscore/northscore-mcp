@@ -65,6 +65,7 @@ const standingsLeagues = [
   'usports_wbb', // keyed by conference
   'ocaa_mbb', // college conference
   'acac_mvb',
+  'acac_whky',
   'pacwest_wsoc',
   'acaa_wbb',
   'mcac_mbb',
