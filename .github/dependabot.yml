@@ -1,12 +1,13 @@
-# Monthly version updates: minor and patch bumps come as one grouped PR per
-# ecosystem; each major gets its own PR. The cooldown skips releases younger
-# than a week, so a hijacked release has time to be caught and pulled.
+# Version update PRs are off (limit 0): dependencies are updated by hand.
+# Security alerts are on in the repo settings. To get monthly PRs again,
+# remove the two limit lines.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: monthly
+    open-pull-requests-limit: 0
     cooldown:
       default-days: 7
     groups:
@@ -17,6 +18,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    open-pull-requests-limit: 0
     cooldown:
       default-days: 7
     groups:
