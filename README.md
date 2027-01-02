@@ -35,7 +35,7 @@ The other tools take ids such as `usports_wbb_carleton`, not names. Call `search
 
 ## Coverage
 
-Leagues: CEBL, CFL, CPL, HoopQueens, NPL, NSL, MWBA, CHL, CJHL, U SPORTS, CCAA colleges (OCAA, ACAC, PACWEST, ACAA, MCAC) and PSL.
+Leagues: CEBL, CFL, CPL, HoopQueens, NPL, NSL, MWBA, CHL, CJHL, U SPORTS, CCAA colleges (OCAA, ACAC, PACWEST, ACAA, MCAC, RSEQ College) and PSL.
 
 Not covered: player stats, leaderboards, box scores, rosters and past seasons.
 

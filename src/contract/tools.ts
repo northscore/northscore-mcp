@@ -23,7 +23,7 @@ const annotations = (title: string) =>
 
 const LEAGUES =
   'CEBL, CFL, CPL, HoopQueens, NSL, MWBA, NPL, CHL (OHL, WHL, QMJHL), CJHL, PSL, U SPORTS and ' +
-  'the CCAA college conferences (OCAA, ACAC, PACWEST, ACAA, MCAC)';
+  'CCAA colleges (OCAA, ACAC, PACWEST, ACAA, MCAC, RSEQ College)';
 
 /**
  * Sent to the model once, when it connects: what the server covers, how the tools fit together,
@@ -37,6 +37,9 @@ export const SERVER_INSTRUCTIONS = [
     'result to the user as a card.',
   'The tools take ids (e.g. "cebl", "chl_ohl", "usports_wbb_carleton"), not names: ' +
     'search_leagues turns a name into ids.',
+  'Two conferences are called RSEQ. RSEQ College (ids start with "rseq") has schedules, results ' +
+    'and standings, but no live scores. The U SPORTS one is the get_standings group "RSEQ" of a ' +
+    '"usports" league.',
   'Not available: player stats and leaderboards, box scores, play-by-play, rosters, past ' +
     'seasons, betting odds, tickets, news, and leagues outside the list above (e.g. NHL, NBA, ' +
     'MLB). When asked for one of these, say Northscore does not have it and offer what it does ' +
