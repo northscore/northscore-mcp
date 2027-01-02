@@ -69,6 +69,7 @@ const standingsLeagues = [
   'pacwest_wsoc',
   'acaa_wbb',
   'mcac_mbb',
+  'rseq_wbb',
 ];
 for (const league_id of standingsLeagues) {
   await check(`standings ${league_id}`, async () => {

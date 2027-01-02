@@ -71,7 +71,7 @@ for (const [code, sport] of Object.entries(USPORTS_CODES)) {
 add('usports_wrug', 'rugby', null);
 add('usports_wfh', 'field_hockey', null);
 
-for (const conference of ['ocaa', 'acac', 'pacwest', 'acaa', 'mcac']) {
+for (const conference of ['ocaa', 'acac', 'pacwest', 'acaa', 'mcac', 'rseq']) {
   for (const [code, sport] of Object.entries(COLLEGE_CODES)) {
     add(`${conference}_${code}`, sport, `/${conference}/${sport}/${code}/standings`);
   }

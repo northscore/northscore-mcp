@@ -21,6 +21,7 @@ describe('league table', () => {
     ['pacwest_wsoc', '/pacwest/soccer/wsoc/standings'],
     ['acac_mhky', '/acac/ice_hockey/mhky/standings'],
     ['acac_whky', '/acac/ice_hockey/whky/standings'],
+    ['rseq_mbb', '/rseq/basketball/mbb/standings'],
   ])('maps %s to %s', (id, path) => {
     expect(standingsPath(id)).toBe(path);
   });
@@ -44,6 +45,14 @@ describe('league table', () => {
       'chl_ohl',
       'chl_whl',
       'chl_qmjhl',
+    ]);
+    expect(leaguesOfOrganization('rseq').map((league) => league.id)).toEqual([
+      'rseq_mbb',
+      'rseq_wbb',
+      'rseq_mvb',
+      'rseq_wvb',
+      'rseq_msoc',
+      'rseq_wsoc',
     ]);
     expect(leaguesOfOrganization('nope')).toEqual([]);
   });
